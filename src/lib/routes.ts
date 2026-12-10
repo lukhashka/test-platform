@@ -29,6 +29,7 @@ export const routes = {
   flashcards: (glossaryId: string, section?: string) => withQuery(`/flashcards/${glossaryId}`, { section }),
   termsQuiz: (glossaryId: string, section?: string) => withQuery(`/terms-quiz/${glossaryId}`, { section }),
   attempt: (attemptId: string) => `/attempt/${attemptId}`,
+  customTest: () => '/custom',
   stats: () => '/stats',
   login: () => '/login',
   settings: (q: { recovery?: boolean } = {}) => withQuery('/settings', { recovery: q.recovery ? '1' : undefined }),

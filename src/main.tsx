@@ -4,13 +4,18 @@ import { HashRouter } from 'react-router-dom'
 import './styles/theme.css'
 import { App } from './App'
 import { AuthProvider } from './lib/auth'
+import { ErrorBoundary } from './app/ErrorBoundary'
+import { UpdatePrompt } from './app/UpdatePrompt'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <HashRouter>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </HashRouter>
+    <ErrorBoundary>
+      <HashRouter>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </HashRouter>
+      <UpdatePrompt />
+    </ErrorBoundary>
   </StrictMode>,
 )
