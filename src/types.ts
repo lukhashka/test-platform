@@ -122,13 +122,22 @@ export interface Attempt {
   answers: AnswerLog[]
 }
 
+/** The five light palettes; dark mode has a single palette. See src/lib/theme.ts. */
+export type LightTheme = 'lavender' | 'rose' | 'mint' | 'peach' | 'sky'
+
 export interface Settings {
-  theme: 'system' | 'light' | 'dark'
+  // ── Appearance (owned by src/lib/theme.ts) ──
+  theme: 'system' | 'light' | 'dark' // mode: system = follow the OS light/dark
+  lightTheme: LightTheme // palette used whenever the mode resolves to light
+
+  // ── Practice / exam (owned by src/features/quiz) ──
   shuffleQuestions: boolean
   shuffleChoices: boolean
   showHintCount: boolean // show "(обери 3)" in practice mode
   examMinutes: number // default exam duration
   examQuestionCount: number // 0 = all
+
+  // ── Profile ──
   dailyGoal: number // answers per day
   displayName: string
 }

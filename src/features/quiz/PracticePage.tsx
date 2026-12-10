@@ -7,6 +7,7 @@ import { prepareQuestion, selectQuestions, shuffle, type PracticeFilter } from '
 import { EmptyState, MissingContent } from './components/EmptyState'
 import { InstantRun } from './components/InstantRun'
 import './quiz.css'
+import { routes } from '../../lib/routes'
 
 export function PracticePage() {
   const { setId = '' } = useParams()
@@ -44,10 +45,10 @@ function PracticeSession({ set }: { set: TestSet }) {
         title={filter.only === 'wrong' ? 'Помилок немає' : filter.only === 'new' ? 'Нових питань немає' : 'Немає питань'}
         actions={
           <>
-            <Link className="btn btn-primary" to={`/practice/${set.id}`}>
+            <Link className="btn btn-primary" to={routes.practice(set.id)}>
               Усі питання
             </Link>
-            <Link className="btn btn-soft" to={`/set/${set.id}`}>
+            <Link className="btn btn-soft" to={routes.set(set.id)}>
               До тесту
             </Link>
           </>
@@ -69,7 +70,7 @@ function PracticeSession({ set }: { set: TestSet }) {
       setId={set.id}
       title={set.title}
       badge={<span className="chip">{filterLabel ?? 'Тренування'}</span>}
-      exitTo={`/set/${set.id}`}
+      exitTo={routes.set(set.id)}
       showHintCount={settings.showHintCount}
     />
   )

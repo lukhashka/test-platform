@@ -4,6 +4,7 @@ import type { AnswerLog, Mode } from '../../types'
 import { store } from '../../lib/store'
 import { buildAttempt } from './engine'
 import { newId } from './lookup'
+import { routes } from '../../lib/routes'
 
 /**
  * Global keyboard shortcuts (desktop). Ignored while typing in a field,
@@ -102,7 +103,7 @@ export function useAttemptSaver({ mode, setId, exitTo, progress }: SaverOptions)
 
   const finish = (answers: AnswerLog[], total?: number) => {
     const attempt = save(answers, total)
-    if (attempt) navigate(`/attempt/${attempt.id}`, { replace: true })
+    if (attempt) navigate(routes.attempt(attempt.id), { replace: true })
     else if (!saved.current) navigate(exitTo)
   }
   return { startedAt, finish }

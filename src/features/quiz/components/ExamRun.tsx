@@ -10,6 +10,7 @@ import { ItemBody, promptOf } from './ItemBody'
 import { QuestionShell } from './QuestionShell'
 import { Timer } from './Timer'
 import '../quiz.css'
+import { routes } from '../../../lib/routes'
 
 interface Props {
   set: TestSet
@@ -20,7 +21,7 @@ interface Props {
 
 /** Timed exam: no feedback, free navigation, flags, auto-submit at 0:00. */
 export function ExamRun({ set, items, minutes, showHintCount }: Props) {
-  const { startedAt, finish } = useAttemptSaver({ mode: 'exam', setId: set.id, exitTo: `/set/${set.id}` })
+  const { startedAt, finish } = useAttemptSaver({ mode: 'exam', setId: set.id, exitTo: routes.set(set.id) })
   const [answers, setAnswers] = useState<Answer[]>(() => items.map(emptyAnswer))
   const [flags, setFlags] = useState<ReadonlySet<number>>(() => new Set())
   const [index, setIndex] = useState(0)

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import '../quiz.css'
+import { routes } from '../../../lib/routes'
 
 interface Props {
   emoji: string
@@ -29,7 +30,7 @@ export function MissingContent({ title }: { title: string }) {
       emoji="🔍"
       title={title}
       actions={
-        <Link className="btn btn-primary" to="/library">
+        <Link className="btn btn-primary" to={routes.library()}>
           До бібліотеки
         </Link>
       }

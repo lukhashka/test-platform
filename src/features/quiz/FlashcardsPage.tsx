@@ -12,6 +12,7 @@ import { Segmented } from './components/Segmented'
 import { SectionSelect } from './components/Setup'
 import { SwipeCard } from './components/SwipeCard'
 import './quiz.css'
+import { routes } from '../../lib/routes'
 
 const DIRECTIONS: { value: TermDirection; label: string }[] = [
   { value: 'term-to-def', label: 'Термін → визначення' },
@@ -41,7 +42,7 @@ function Deck({ glossary, section, onSection }: DeckProps) {
   const { startedAt, finish } = useAttemptSaver({
     mode: 'flashcards',
     setId: glossary.id,
-    exitTo: `/glossary/${glossary.id}`,
+    exitTo: routes.glossary(glossary.id),
     progress: logs,
   })
   const [deck, setDeck] = useState<Term[]>(() => {

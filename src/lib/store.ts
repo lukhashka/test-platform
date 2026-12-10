@@ -11,6 +11,7 @@ import { applyAnswer, mergeCard, newCard } from './srs'
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
+  lightTheme: 'lavender',
   shuffleQuestions: true,
   shuffleChoices: true,
   showHintCount: true,

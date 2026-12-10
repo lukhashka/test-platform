@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
-import { useSettings } from '../lib/store'
+import { useApplyTheme } from '../lib/theme'
 import '../styles/app.css'
 import { useDueCount } from './hooks'
 import { Icon, type IconName } from './Icon'
@@ -24,15 +24,6 @@ const NAV: NavItem[] = [
   { to: '/stats', label: 'Статистика', icon: 'chart' },
   { to: '/settings', label: 'Профіль', icon: 'user' },
 ]
-
-function useApplyTheme() {
-  const { theme } = useSettings()
-  useEffect(() => {
-    const root = document.documentElement
-    if (theme === 'system') delete root.dataset.theme
-    else root.dataset.theme = theme
-  }, [theme])
-}
 
 function useScrollToTopOnNavigate() {
   const { pathname } = useLocation()

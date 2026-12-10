@@ -8,6 +8,7 @@ import { homeOf, sessionItemFor } from './lookup'
 import { EmptyState } from './components/EmptyState'
 import { InstantRun } from './components/InstantRun'
 import './quiz.css'
+import { routes } from '../../lib/routes'
 
 export function ReviewPage() {
   const location = useLocation()
@@ -51,7 +52,7 @@ function ReviewDone({ setId }: { setId: string | null }) {
         emoji="🌱"
         title="Ще нічого повторювати"
         actions={
-          <Link className="btn btn-primary" to="/library">
+          <Link className="btn btn-primary" to={routes.library()}>
             Обрати тест
           </Link>
         }

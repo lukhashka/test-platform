@@ -1,6 +1,7 @@
 import type { Glossary, Question, Term, TestSet } from '../../types'
 import { prepareQuestion, prepareTerm, type SessionItem } from './engine'
 import { getGlossary, getSet, itemIndex } from '../../content'
+import { routes } from '../../lib/routes'
 
 export type FoundItem =
   | { kind: 'question'; set: TestSet; question: Question }
@@ -51,8 +52,8 @@ export function sessionItemFor(itemId: string, shuffleChoices: boolean): Session
 /** Where "back" goes for a set or glossary id (null = mixed review). */
 export function homeOf(setId: string | null): { to: string; label: string; title: string } {
   const set = setId ? getSet(setId) : undefined
-  if (set) return { to: `/set/${set.id}`, label: 'До тесту', title: set.title }
+  if (set) return { to: routes.set(set.id), label: 'До тесту', title: set.title }
   const glossary = setId ? getGlossary(setId) : undefined
-  if (glossary) return { to: `/glossary/${glossary.id}`, label: 'До термінів', title: glossary.title }
-  return { to: '/', label: 'На головну', title: 'Повторення' }
+  if (glossary) return { to: routes.glossary(glossary.id), label: 'До термінів', title: glossary.title }
+  return { to: routes.home(), label: 'На головну', title: 'Повторення' }
 }

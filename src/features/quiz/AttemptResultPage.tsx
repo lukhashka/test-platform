@@ -11,6 +11,7 @@ import { MissingContent } from './components/EmptyState'
 import { ScoreRing } from './components/ScoreRing'
 import { Segmented } from './components/Segmented'
 import './quiz.css'
+import { routes } from '../../lib/routes'
 
 export function AttemptResultPage() {
   const { attemptId = '' } = useParams()
@@ -27,9 +28,17 @@ function cheer(score: number): string {
 }
 
 function againPath(a: Attempt): string {
-  if (!a.setId) return '/review'
-  if (a.mode === 'review') return `/review?set=${encodeURIComponent(a.setId)}`
-  return `/${a.mode}/${a.setId}`
+  if (!a.setId || a.mode === 'review') return routes.review(a.setId ?? undefined)
+  switch (a.mode) {
+    case 'practice':
+      return routes.practice(a.setId)
+    case 'exam':
+      return routes.exam(a.setId)
+    case 'flashcards':
+      return routes.flashcards(a.setId)
+    case 'terms-quiz':
+      return routes.termsQuiz(a.setId)
+  }
 }
 
 /** "Пройти помилки ще раз" works for test sets: wrong questions that still exist. */
@@ -38,7 +47,7 @@ function retryWrongPath(a: Attempt): string | null {
   if (!set) return null
   const inSet = new Set(set.questions.map((q) => q.id))
   const wrong = a.answers.filter((x) => !x.correct && inSet.has(x.itemId)).map((x) => x.itemId)
-  return wrong.length ? `/practice/${set.id}?ids=${wrong.join(',')}` : null
+  return wrong.length ? routes.practice(set.id, { ids: wrong }) : null
 }
 
 type Filter = 'all' | 'wrong'

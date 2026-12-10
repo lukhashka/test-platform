@@ -10,6 +10,7 @@ import { InstantRun } from './components/InstantRun'
 import { Segmented } from './components/Segmented'
 import { SectionSelect, SetupField } from './components/Setup'
 import './quiz.css'
+import { routes } from '../../lib/routes'
 
 type DirectionChoice = TermDirection | 'mixed'
 
@@ -43,7 +44,7 @@ function TermsQuiz({ glossary }: { glossary: Glossary }) {
         setId={glossary.id}
         title={glossary.title}
         badge={<span className="chip">{section ?? 'Вгадай термін'}</span>}
-        exitTo={`/glossary/${glossary.id}`}
+        exitTo={routes.glossary(glossary.id)}
         showHintCount={false}
       />
     )

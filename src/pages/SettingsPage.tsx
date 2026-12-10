@@ -1,26 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import { Segmented } from '../components/Segmented'
-import { Switch } from '../components/Switch'
 import { toast } from '../components/Toast'
 import { useAuth } from '../lib/auth'
 import { store, useSettings } from '../lib/store'
 import type { Settings } from '../types'
 import { AccountSection, RecoveryCard } from './settings/AccountSection'
+import { AppearanceSection } from './settings/AppearanceSection'
 import { DataSection } from './settings/DataSection'
+import { PracticeSection } from './settings/PracticeSection'
 
-type Option<T> = { value: T; label: string }
-
-/** Fixed choices plus the current value, if it came from elsewhere (import, older version). */
-function numberOptions(values: number[], current: number, label: (n: number) => string): Option<number>[] {
-  const all = values.includes(current) ? values : [...values, current].sort((a, b) => a - b)
-  return all.map((value) => ({ value, label: label(value) }))
-}
-
-const THEMES: Option<Settings['theme']>[] = [
-  { value: 'system', label: 'Системна' },
-  { value: 'light', label: 'Світла' },
-  { value: 'dark', label: 'Темна' },
-]
+import { numberOptions } from './settings/options'
 
 const update = (patch: Partial<Settings>) => store.updateSettings(patch)
 
@@ -37,14 +26,11 @@ export function SettingsPage() {
 
       {recovery && <RecoveryCard />}
       <AccountSection />
+      <AppearanceSection />
 
       <section className="card">
         <h2>Про тебе</h2>
         <NameSetting key={settings.displayName} current={settings.displayName} />
-        <div className="pg-setting">
-          <b>Тема</b>
-          <Segmented label="Тема" value={settings.theme} options={THEMES} onChange={(theme) => update({ theme })} />
-        </div>
         <div className="pg-setting">
           <b>Ціль на день</b>
           <span className="muted small">Скільки відповідей на день вважати виконаною ціллю.</span>
@@ -57,45 +43,7 @@ export function SettingsPage() {
         </div>
       </section>
 
-      <section className="card">
-        <h2>Тренування</h2>
-        <div className="pg-setting">
-          <Switch
-            label="Перемішувати питання"
-            checked={settings.shuffleQuestions}
-            onChange={(shuffleQuestions) => update({ shuffleQuestions })}
-          />
-          <Switch
-            label="Перемішувати варіанти відповідей"
-            checked={settings.shuffleChoices}
-            onChange={(shuffleChoices) => update({ shuffleChoices })}
-          />
-          <Switch
-            label="Підказка «обери N»"
-            description="Показувати, скільки відповідей правильні"
-            checked={settings.showHintCount}
-            onChange={(showHintCount) => update({ showHintCount })}
-          />
-        </div>
-        <div className="pg-setting">
-          <b>Іспит: тривалість</b>
-          <Segmented
-            label="Тривалість іспиту"
-            value={settings.examMinutes}
-            options={numberOptions([10, 15, 20, 30, 45, 60], settings.examMinutes, (n) => `${n} хв`)}
-            onChange={(examMinutes) => update({ examMinutes })}
-          />
-        </div>
-        <div className="pg-setting">
-          <b>Іспит: кількість питань</b>
-          <Segmented
-            label="Кількість питань в іспиті"
-            value={settings.examQuestionCount}
-            options={numberOptions([0, 10, 15, 20, 25, 30], settings.examQuestionCount, (n) => (n ? String(n) : 'Усі'))}
-            onChange={(examQuestionCount) => update({ examQuestionCount })}
-          />
-        </div>
-      </section>
+      <PracticeSection />
 
       <DataSection />
 
