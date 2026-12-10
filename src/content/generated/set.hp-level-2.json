@@ -1,0 +1,8 @@
+{ "id": "hp-level-2", "subjectId": "hospodarske-pravo", "title": "Тести · ІІ рівень", "level": 2, "source": "tests-level-2.docx", "date": "2024-11-11",
+  "questions": [
+    { "id": "q_fixture1", "kind": "multi", "number": 1, "prompt": "FIXTURE: Ознаками підприємництва є", "expectedCount": 2,
+      "choices": [ {"id":"a","text":"Самостійність","correct":true}, {"id":"b","text":"Імперативність","correct":false}, {"id":"c","text":"Систематичність","correct":true} ] },
+    { "id": "q_fixture2", "kind": "match", "number": 2, "prompt": "FIXTURE: Встановіть відповідність між поняттями:", "ordered": false,
+      "pairs": [ {"id":"p1","left":"санація","right":"система заходів з оздоровлення боржника"}, {"id":"p2","left":"банкрутство","right":"визнана судом нездатність боржника"} ],
+      "distractors": ["система заходів щодо нагляду за майном боржника"] }
+  ] }
