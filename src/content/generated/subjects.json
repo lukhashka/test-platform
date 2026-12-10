@@ -1,1 +1,14 @@
-[{ "id": "hospodarske-pravo", "title": "Господарське право", "emoji": "⚖️", "setIds": ["hp-level-2"], "glossaryIds": ["hp-terms"] }]
+[
+  {
+    "id": "hospodarske-pravo",
+    "title": "Господарське право",
+    "emoji": "⚖️",
+    "setIds": [
+      "hp-level-2",
+      "hp-level-3"
+    ],
+    "glossaryIds": [
+      "hp-terms"
+    ]
+  }
+]

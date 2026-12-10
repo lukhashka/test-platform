@@ -1,0 +1,44 @@
+{
+  "$comment": "Documents to import. See docs/ADDING_TESTS.md. file is relative to sources/<subject id>/; kind: multi | match | tests | glossary (omit to auto-detect); expect = exact number of questions/terms (optional safety check).",
+  "subjects": [
+    {
+      "id": "hospodarske-pravo",
+      "title": "Господарське право",
+      "emoji": "⚖️",
+      "files": [
+        {
+          "file": "tests-level-2.docx",
+          "id": "hp-level-2",
+          "kind": "multi",
+          "title": "Тести · ІІ рівень",
+          "level": 2,
+          "date": "2024-11-11",
+          "expect": 24,
+          "overrides": [
+            {
+              "number": 5,
+              "expectedCount": 3,
+              "reason": "У документі підказка «(дві правильні відповіді)», але зеленим позначено 3 варіанти: господарсько-виробничі, організаційно-господарські, внутрішньогосподарські (саме ці три види називає ст. 3 ГК України). Ключ відповідей (кольори) не змінюємо, лише кількість очікуваних відповідей. Уточнити у викладача."
+            }
+          ]
+        },
+        {
+          "file": "tests-level-3.docx",
+          "id": "hp-level-3",
+          "kind": "match",
+          "title": "Тести · ІІІ рівень",
+          "level": 3,
+          "date": "2024-11-14",
+          "expect": 10
+        },
+        {
+          "file": "terms-2025.docx",
+          "id": "hp-terms",
+          "kind": "glossary",
+          "title": "Ключові терміни 2025",
+          "expect": 91
+        }
+      ]
+    }
+  ]
+}

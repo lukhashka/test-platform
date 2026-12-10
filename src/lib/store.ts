@@ -141,6 +141,37 @@ export const store = {
     }
     commit({ ...state, cards, attempts, settings, settingsUpdatedAt })
   },
+
+  /**
+   * Merge a user-supplied backup file. Unlike mergeRemote, whatever the backup
+   * added or changed IS emitted as LocalChanges, so it reaches the server.
+   */
+  importBackup(backup: Partial<Pick<ProgressState, 'cards' | 'attempts' | 'settings' | 'settingsUpdatedAt'>>) {
+    const before = state
+    store.mergeRemote(backup)
+    const changedCards = Object.values(state.cards).filter((c) => before.cards[c.itemId] !== c)
+    const known = new Set(before.attempts.map((a) => a.id))
+    const changes: LocalChange[] = []
+    if (changedCards.length) changes.push({ type: 'cards', cards: changedCards })
+    for (const attempt of state.attempts) if (!known.has(attempt.id)) changes.push({ type: 'attempt', attempt })
+    if (state.settingsUpdatedAt !== before.settingsUpdatedAt) {
+      changes.push({ type: 'settings', settings: state.settings, updatedAt: state.settingsUpdatedAt })
+    }
+    for (const change of changes) changeListeners.forEach((l) => l(change, profile))
+  },
+
+  /**
+   * Apply a "reset progress" made on another device: drop cards updated at or
+   * before `resetAt` and attempts started at or before it. Settings are kept.
+   * Like mergeRemote, it does NOT emit a LocalChange.
+   */
+  applyRemoteReset(resetAt: number) {
+    const cards: Record<string, CardState> = {}
+    for (const c of Object.values(state.cards)) if (c.updatedAt > resetAt) cards[c.itemId] = c
+    const attempts = state.attempts.filter((a) => a.startedAt > resetAt)
+    if (attempts.length === state.attempts.length && Object.keys(cards).length === Object.keys(state.cards).length) return
+    commit({ ...state, cards, attempts })
+  },
 }
 
 export function useProgress(): ProgressState {
