@@ -3,13 +3,15 @@
 // {
 //   "subjects": [
 //     {
-//       "id": "hospodarske-pravo",            // slug; files live in sources/<id>/
+//       "id": "hospodarske-pravo",            // internal id; files live in sources/<id>/
+//       "slug": "hospodarske-pravo",          // optional: URL segment (/hospodarske-pravo); default = id
 //       "title": "Господарське право",
 //       "emoji": "⚖️",
 //       "files": [
 //         {
 //           "file": "tests-level-2.docx",     // relative to sources/<subject id>/
-//           "id": "hp-level-2",               // output id → set.hp-level-2.json
+//           "id": "hp-level-2",               // output id → set.hp-level-2.json (progress is keyed by it: never change)
+//           "slug": "testy-2-riven",          // optional: URL segment (/hospodarske-pravo/testy-2-riven); default = id
 //           "kind": "multi",                  // multi | match | tests | glossary; omit = auto-detect
 //           "title": "Тести · ІІ рівень",
 //           "level": 2,                       // optional, tests only
@@ -28,11 +30,22 @@
 import { KINDS } from './detect.mjs'
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-const SUBJECT_KEYS = ['id', 'title', 'emoji', 'files']
-const FILE_KEYS = ['file', 'id', 'kind', 'title', 'level', 'date', 'expect', 'overrides']
+const SUBJECT_KEYS = ['id', 'slug', 'title', 'emoji', 'files']
+const FILE_KEYS = ['file', 'id', 'slug', 'kind', 'title', 'level', 'date', 'expect', 'overrides']
 const OVERRIDE_KEYS = ['number', 'prompt', 'expectedCount', 'reason']
 
 const isComment = (k) => k.startsWith('$') || k.startsWith('_')
+
+/**
+ * First URL segments the site uses for its own pages (src/lib/routes.ts), so a
+ * subject slug must not take them. src/lib/routes.test.ts keeps the two in sync.
+ */
+export const RESERVED_SUBJECT_SLUGS = ['predmety', 'povtorennia', 'statystyka', 'profil', 'vkhid', 'rezultat', 'svii-test', 'assets', 'index', '404']
+
+/** URL segment of a subject / set / glossary: its "slug", else its id. */
+export const slugOf = (entry) => (typeof entry?.slug === 'string' ? entry.slug : entry?.id)
+
+const SLUG_HINT = 'lowercase Latin, digits and "-", Ukrainian transliterated by the KMU-2010 table'
 
 /**
  * Validate a parsed manifest. Returns a list of { level, where, message }.
@@ -48,6 +61,7 @@ export function validateManifest(m, opts = {}) {
     return out
   }
   const subjectIds = new Set()
+  const subjectSlugs = new Set()
   const outIds = new Set()
   for (const [si, s] of m.subjects.entries()) {
     const sw = `subjects[${si}]${s?.id ? ` (${s.id})` : ''}`
@@ -59,12 +73,20 @@ export function validateManifest(m, opts = {}) {
     if (typeof s.id !== 'string' || !SLUG_RE.test(s.id)) err(sw, '"id" must be a lowercase slug like "hospodarske-pravo"')
     else if (subjectIds.has(s.id)) err(sw, `duplicate subject id "${s.id}"`)
     else subjectIds.add(s.id)
+    if (s.slug !== undefined && (typeof s.slug !== 'string' || !SLUG_RE.test(s.slug)))
+      err(sw, `"slug" must be a URL slug like "hospodarske-pravo" (${SLUG_HINT})`)
+    else if (typeof slugOf(s) === 'string' && SLUG_RE.test(slugOf(s))) {
+      if (RESERVED_SUBJECT_SLUGS.includes(slugOf(s))) err(sw, `subject slug "${slugOf(s)}" is taken by a page of the site — pick another`)
+      else if (subjectSlugs.has(slugOf(s))) err(sw, `duplicate subject slug "${slugOf(s)}"`)
+      else subjectSlugs.add(slugOf(s))
+    }
     if (typeof s.title !== 'string' || !s.title.trim()) err(sw, '"title" is required')
     if (s.emoji !== undefined && typeof s.emoji !== 'string') err(sw, '"emoji" must be a string')
     if (!Array.isArray(s.files)) {
       err(sw, '"files" must be an array (may be empty)')
       continue
     }
+    const itemSlugs = new Set() // sets and glossaries of one subject share /<subject>/<slug>
     for (const [fi, f] of s.files.entries()) {
       const fw = `${sw}.files[${fi}]${f?.file ? ` (${f.file})` : ''}`
       if (!f || typeof f !== 'object') {
@@ -78,6 +100,12 @@ export function validateManifest(m, opts = {}) {
       if (typeof f.id !== 'string' || !SLUG_RE.test(f.id)) err(fw, '"id" must be a lowercase slug like "hp-level-4"')
       else if (outIds.has(f.id)) err(fw, `duplicate output id "${f.id}"`)
       else outIds.add(f.id)
+      if (f.slug !== undefined && (typeof f.slug !== 'string' || !SLUG_RE.test(f.slug)))
+        err(fw, `"slug" must be a URL slug like "testy-4-riven" (${SLUG_HINT})`)
+      else if (typeof slugOf(f) === 'string' && SLUG_RE.test(slugOf(f))) {
+        if (itemSlugs.has(slugOf(f))) err(fw, `duplicate slug "${slugOf(f)}" in this subject (sets and glossaries share the URL space)`)
+        else itemSlugs.add(slugOf(f))
+      }
       if (f.kind !== undefined && !KINDS.includes(f.kind)) err(fw, `"kind" must be one of ${KINDS.join(', ')} (or omitted to auto-detect)`)
       if (typeof f.title !== 'string' || !f.title.trim()) err(fw, '"title" is required')
       if (f.level !== undefined && !(Number.isInteger(f.level) && f.level > 0)) err(fw, '"level" must be a positive integer')

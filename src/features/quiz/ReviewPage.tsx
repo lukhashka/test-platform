@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { content } from '../../content'
 import { store, useProgress, useSettings } from '../../lib/store'
 import { buildReviewQueue, nextDueAt } from './engine'
 import { fromNow } from './format'
 import { homeOf, sessionItemFor } from './lookup'
+import { useReviewScopeId } from './query'
+import { attemptConfigOf, sessionConfigFrom } from './session'
 import { EmptyState } from './components/EmptyState'
 import { InstantRun } from './components/InstantRun'
 import './quiz.css'
@@ -16,14 +18,15 @@ export function ReviewPage() {
 }
 
 function ReviewSession() {
-  const [params] = useSearchParams()
   const settings = useSettings()
-  const setId = params.get('set')
+  const setId = useReviewScopeId()
+  // review keeps its own queue: no count / source / range / total time from the defaults
+  const [config] = useState(() => ({ ...sessionConfigFrom(settings, 'practice'), minutes: 0, count: 0 }))
   const home = homeOf(setId)
   // snapshot: answering during the session must not reshuffle the queue
   const [items] = useState(() =>
     buildReviewQueue(content, store.getState().cards, { setId: setId ?? undefined }).flatMap(
-      (ref) => sessionItemFor(ref.itemId, settings.shuffleChoices) ?? [],
+      (ref) => sessionItemFor(ref.itemId, config.shuffleChoices) ?? [],
     ),
   )
 
@@ -37,7 +40,8 @@ function ReviewSession() {
       title="Повторення"
       badge={setId && <span className="chip">{home.title}</span>}
       exitTo={home.to}
-      showHintCount={settings.showHintCount}
+      config={config}
+      attemptConfig={attemptConfigOf(config, 'practice')}
     />
   )
 }

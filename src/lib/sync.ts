@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { Attempt, CardState, Settings } from '../types'
+import type { Attempt, AttemptConfig, CardState, Settings } from '../types'
 import type { LocalChange, store as appStore } from './store'
 
 // ─────────────────────────────────────────────────────────────
@@ -116,6 +116,7 @@ interface CardRow {
   last_at: number
   updated_at: number
   synced_at: string
+  starred?: boolean | null // migration 002
 }
 
 interface AttemptRow {
@@ -130,6 +131,7 @@ interface AttemptRow {
   duration_sec: number
   answers: Attempt['answers'] | null
   created_at: string
+  config?: AttemptConfig | null // migration 002
 }
 
 interface ProfileRow {
@@ -138,10 +140,16 @@ interface ProfileRow {
   progress_reset_at: number | null
 }
 
-const CARD_COLS = 'item_id,set_id,box,due,seen,correct,wrong,last_at,updated_at,synced_at'
-const ATTEMPT_COLS = 'id,mode,set_id,started_at,finished_at,total,correct,score,duration_sec,answers,created_at'
+const CARD_COLS_V1 = 'item_id,set_id,box,due,seen,correct,wrong,last_at,updated_at,synced_at'
+const ATTEMPT_COLS_V1 = 'id,mode,set_id,started_at,finished_at,total,correct,score,duration_sec,answers,created_at'
+// card_states.starred / attempts.config come from supabase/migrations/002_starred.sql. Until it has
+// run, selecting them fails (42703 "column … does not exist") and pulls retry with the V1 columns.
+// Pushes need no fallback: the RPCs read known JSON keys and ignore the rest.
+const CARD_COLS = `${CARD_COLS_V1},starred`
+const ATTEMPT_COLS = `${ATTEMPT_COLS_V1},config`
 
 const num = (v: unknown) => Number(v) || 0
+const MISSING_COLUMN_RE = /column .*does not exist|could not find .*column/i
 
 function rowToCard(r: CardRow): CardState {
   return {
@@ -154,6 +162,7 @@ function rowToCard(r: CardRow): CardState {
     wrong: num(r.wrong),
     lastAt: num(r.last_at),
     updatedAt: num(r.updated_at),
+    ...(r.starred ? { starred: true } : {}),
   }
 }
 
@@ -169,6 +178,7 @@ function rowToAttempt(r: AttemptRow): Attempt {
     score: num(r.score),
     durationSec: num(r.duration_sec),
     answers: r.answers ?? [],
+    ...(r.config && typeof r.config === 'object' ? { config: r.config } : {}),
   }
 }
 
@@ -276,6 +286,8 @@ export class SyncEngine {
   private queuedPull: Promise<boolean> | null = null
   private snapshot: SyncSnapshot = DISABLED_SNAPSHOT
   private readonly listeners = new Set<() => void>()
+  /** Tables whose migration-002 columns the server does not have yet (pull without them). */
+  private readonly legacyTables = new Set<string>()
 
   constructor(opts: SyncEngineOptions) {
     this.client = opts.client
@@ -559,8 +571,8 @@ export class SyncEngine {
         meta.resetAt = remoteReset
       }
 
-      const cardRows = await this.fetchAll<CardRow>('card_states', CARD_COLS, 'synced_at', 'item_id', uid, meta.cardsCursor)
-      const attemptRows = await this.fetchAll<AttemptRow>('attempts', ATTEMPT_COLS, 'created_at', 'id', uid, meta.attemptsCursor)
+      const cardRows = await this.fetchCompat<CardRow>('card_states', CARD_COLS, CARD_COLS_V1, 'synced_at', 'item_id', uid, meta.cardsCursor)
+      const attemptRows = await this.fetchCompat<AttemptRow>('attempts', ATTEMPT_COLS, ATTEMPT_COLS_V1, 'created_at', 'id', uid, meta.attemptsCursor)
       if (this.userId !== uid) return false
 
       const cards: Record<string, CardState> = {}
@@ -587,6 +599,19 @@ export class SyncEngine {
       this.fail(uid, e)
       return false
     }
+  }
+
+  /** fetchAll with the newest columns; if the server lacks them (migration not run), the V1 set. */
+  private async fetchCompat<T>(table: string, cols: string, colsV1: string, timeCol: string, keyCol: string, uid: string, cursor: number | null): Promise<T[]> {
+    if (!this.legacyTables.has(table)) {
+      try {
+        return await this.fetchAll<T>(table, cols, timeCol, keyCol, uid, cursor)
+      } catch (e) {
+        if (!(e instanceof SyncFailure) || !MISSING_COLUMN_RE.test(e.message)) throw e
+        this.legacyTables.add(table)
+      }
+    }
+    return this.fetchAll<T>(table, colsV1, timeCol, keyCol, uid, cursor)
   }
 
   private async fetchAll<T>(table: string, cols: string, timeCol: string, keyCol: string, uid: string, cursor: number | null): Promise<T[]> {

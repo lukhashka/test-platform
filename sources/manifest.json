@@ -1,14 +1,16 @@
 {
-  "$comment": "Documents to import. See docs/ADDING_TESTS.md. file is relative to sources/<subject id>/; kind: multi | match | tests | glossary (omit to auto-detect); expect = exact number of questions/terms (optional safety check).",
+  "$comment": "Documents to import. See docs/ADDING_TESTS.md. file is relative to sources/<subject id>/; kind: multi | match | tests | glossary (omit to auto-detect); slug = URL segment (lowercase Latin, KMU-2010 transliteration; default = id; may be changed later, id may not); expect = exact number of questions/terms (optional safety check).",
   "subjects": [
     {
       "id": "hospodarske-pravo",
+      "slug": "hospodarske-pravo",
       "title": "Господарське право",
       "emoji": "⚖️",
       "files": [
         {
           "file": "tests-level-2.docx",
           "id": "hp-level-2",
+          "slug": "testy-2-riven",
           "kind": "multi",
           "title": "Тести · ІІ рівень",
           "level": 2,
@@ -25,6 +27,7 @@
         {
           "file": "tests-level-3.docx",
           "id": "hp-level-3",
+          "slug": "testy-3-riven",
           "kind": "match",
           "title": "Тести · ІІІ рівень",
           "level": 3,
@@ -34,6 +37,7 @@
         {
           "file": "terms-2025.docx",
           "id": "hp-terms",
+          "slug": "terminy",
           "kind": "glossary",
           "title": "Ключові терміни 2025",
           "expect": 91

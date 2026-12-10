@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { InstallCard } from '../app/InstallCard'
 import { Icon, type IconName } from '../components/Icon'
 import { MasteryBar } from '../components/MasteryBar'
 import { ProgressRing } from '../components/ProgressRing'
@@ -18,6 +19,7 @@ import {
 } from '../lib/stats'
 import { useProgress } from '../lib/store'
 import type { Attempt, Subject } from '../types'
+import { routes } from '../lib/routes'
 
 const CHEERS = [
   'Маленькі кроки щодня — і все вийде 💜',
@@ -41,9 +43,9 @@ function continueLink(last: Attempt | undefined): { to: string; title: string } 
   const id = last?.setId ?? content.sets[0]?.id
   if (!id) return null
   const set = getSet(id)
-  if (set) return { to: `/practice/${id}`, title: set.title }
+  if (set) return { to: routes.practice(id), title: set.title }
   const glossary = getGlossary(id)
-  return glossary ? { to: `/flashcards/${id}`, title: glossary.title } : null
+  return glossary ? { to: routes.flashcards(id), title: glossary.title } : null
 }
 
 function dayOfYear(ts: number) {
@@ -71,7 +73,15 @@ export function HomePage() {
         <Today attempts={progress.attempts} goal={progress.settings.dailyGoal} due={due} now={now} />
       )}
 
-      <section className="pg-section" aria-label="Предмети">
+      <InstallCard />
+
+      <section className="pg-section" aria-labelledby="home-subjects">
+        <div className="pg-section-head">
+          <h2 id="home-subjects">Предмети</h2>
+          <Link to={routes.library()} className="muted small">
+            Усі матеріали
+          </Link>
+        </div>
         {content.subjects.map((s) => (
           <SubjectCard key={s.id} subject={s} />
         ))}
@@ -104,7 +114,7 @@ function Today({ attempts, goal, due, now }: { attempts: Attempt[]; goal: number
         </div>
       </div>
       {due > 0 ? (
-        <Link to="/review" className="btn btn-primary pg-cta">
+        <Link to={routes.review()} className="btn btn-primary pg-cta">
           <Icon name="repeat" />
           Повторити {count(due, 'картку', 'картки', 'карток')}
         </Link>
@@ -168,7 +178,9 @@ function SubjectCard({ subject }: { subject: Subject }) {
           {subject.emoji}
         </span>
         <div>
-          <h2>{subject.title}</h2>
+          <h3 className="pg-subject-title">
+            <Link to={routes.subject(subject.id)}>{subject.title}</Link>
+          </h3>
           <span className="muted small">Вивчено {percent(masteryShare(m))}</span>
         </div>
       </div>
@@ -176,15 +188,15 @@ function SubjectCard({ subject }: { subject: Subject }) {
       <div className="pg-subject-rows">
         {sets.map((s) => (
           <div key={s.id} className="pg-subject-row">
-            <Link to={`/set/${s.id}`}>
+            <Link to={routes.set(s.id)}>
               {s.title}
               <span className="muted small"> · {learned(setItemIds(s))}</span>
             </Link>
             <div className="row">
-              <Link to={`/practice/${s.id}`} className="btn btn-soft">
+              <Link to={routes.practice(s.id)} className="btn btn-soft">
                 Тренування
               </Link>
-              <Link to={`/exam/${s.id}`} className="btn">
+              <Link to={routes.exam(s.id)} className="btn">
                 Іспит
               </Link>
             </div>
@@ -192,15 +204,15 @@ function SubjectCard({ subject }: { subject: Subject }) {
         ))}
         {glossaries.map((g) => (
           <div key={g.id} className="pg-subject-row">
-            <Link to={`/glossary/${g.id}`}>
+            <Link to={routes.glossary(g.id)}>
               {g.title}
               <span className="muted small"> · {learned(glossaryItemIds(g))}</span>
             </Link>
             <div className="row">
-              <Link to={`/flashcards/${g.id}`} className="btn btn-soft">
+              <Link to={routes.flashcards(g.id)} className="btn btn-soft">
                 Картки
               </Link>
-              <Link to={`/terms-quiz/${g.id}`} className="btn">
+              <Link to={routes.termsQuiz(g.id)} className="btn">
                 Тест
               </Link>
             </div>

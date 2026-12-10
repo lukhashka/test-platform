@@ -1,48 +1,65 @@
 import { useState } from 'react'
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import type { TestSet } from '../../types'
-import { getSet } from '../../content'
-import { store, useSettings } from '../../lib/store'
-import { prepareQuestion, selectQuestions, shuffle, type PracticeFilter } from './engine'
+import { store, useProgress, useSettings } from '../../lib/store'
+import { routes } from '../../lib/routes'
+import type { SessionItem } from './engine'
+import { readPracticeUrl, useQuizSet } from './query'
+import { SOURCE_LABELS, attemptConfigOf, buildQuestionItems, questionPool, sessionConfigFrom, sourceCounts } from './session'
 import { EmptyState, MissingContent } from './components/EmptyState'
 import { InstantRun } from './components/InstantRun'
+import { SessionSetup } from './components/SessionSetup'
 import './quiz.css'
-import { routes } from '../../lib/routes'
 
 export function PracticePage() {
-  const { setId = '' } = useParams()
   const location = useLocation()
-  const set = getSet(setId)
+  const set = useQuizSet()
   if (!set) return <MissingContent title="Тест не знайдено" />
   // a new navigation (other filter, "Ще раз") starts a fresh session
   return <PracticeSession key={location.key} set={set} />
 }
 
-function parseFilter(params: URLSearchParams): PracticeFilter {
-  const only = params.get('only')
-  const ids = params.get('ids')?.split(',').filter(Boolean)
-  return { only: only === 'wrong' || only === 'new' ? only : undefined, ids: ids?.length ? ids : undefined }
-}
-
-const FILTER_LABELS = { wrong: 'Лише помилки', new: 'Лише нові', ids: 'Вибрані питання' }
+const EMPTY_TEXT = {
+  all: ['🌿', 'Немає питань', 'За цими умовами нічого не знайшлося.'],
+  wrong: ['🌸', 'Помилок немає', 'Усі питання, де траплялися помилки, вже засвоєні.'],
+  new: ['🌿', 'Нових питань немає', 'Усі питання цього тесту вже траплялися.'],
+  starred: ['⭐', 'Позначених питань немає', 'Познач складні питання зірочкою ☆ під час тренування.'],
+} as const
 
 function PracticeSession({ set }: { set: TestSet }) {
   const [params] = useSearchParams()
   const settings = useSettings()
-  const filter = parseFilter(params)
-  const [items] = useState(() => {
-    const questions = selectQuestions(set.questions, store.getState().cards, filter)
-    const ordered = settings.shuffleQuestions ? shuffle(questions) : questions
-    return ordered.map((q) => prepareQuestion(q, set.id, { shuffleChoices: settings.shuffleChoices }))
-  })
+  const { cards } = useProgress()
+  const url = readPracticeUrl(params)
+  const [config, setConfig] = useState(() => sessionConfigFrom(settings, 'practice', url.only ?? 'all'))
+  // explicit question ids ("Пройти помилки ще раз") or no start sheet → straight in
+  const direct = !!url.ids || !settings.practiceSetupScreen
+  const build = () => buildQuestionItems([set], store.getState().cards, config, url.ids)
+  const [items, setItems] = useState<SessionItem[] | null>(() => (direct ? build() : null))
 
-  const filterLabel = filter.only ? FILTER_LABELS[filter.only] : filter.ids ? FILTER_LABELS.ids : null
+  if (!items) {
+    return (
+      <SessionSetup
+        kind="practice"
+        chip="Тренування"
+        title={set.title}
+        config={config}
+        onChange={setConfig}
+        available={questionPool([set], cards, config).length}
+        sourceCounts={sourceCounts([set], cards, config)}
+        hasNumbers
+        startLabel="Почати"
+        onStart={() => setItems(build())}
+      />
+    )
+  }
 
   if (items.length === 0) {
+    const [emoji, title, text] = EMPTY_TEXT[url.ids ? 'all' : config.source]
     return (
       <EmptyState
-        emoji={filter.only === 'wrong' ? '🌸' : '🌿'}
-        title={filter.only === 'wrong' ? 'Помилок немає' : filter.only === 'new' ? 'Нових питань немає' : 'Немає питань'}
+        emoji={emoji}
+        title={title}
         actions={
           <>
             <Link className="btn btn-primary" to={routes.practice(set.id)}>
@@ -54,24 +71,22 @@ function PracticeSession({ set }: { set: TestSet }) {
           </>
         }
       >
-        {filter.only === 'wrong'
-          ? 'Усі питання, де траплялися помилки, вже засвоєні.'
-          : filter.only === 'new'
-            ? 'Усі питання цього тесту вже траплялися.'
-            : 'За цим фільтром нічого не знайшлося.'}
+        {text}
       </EmptyState>
     )
   }
 
+  const label = url.ids ? 'Вибрані питання' : config.source !== 'all' ? SOURCE_LABELS[config.source] : 'Тренування'
   return (
     <InstantRun
       items={items}
       mode="practice"
       setId={set.id}
       title={set.title}
-      badge={<span className="chip">{filterLabel ?? 'Тренування'}</span>}
+      badge={<span className="chip">{label}</span>}
       exitTo={routes.set(set.id)}
-      showHintCount={settings.showHintCount}
+      config={config}
+      attemptConfig={attemptConfigOf(config, 'practice')}
     />
   )
 }

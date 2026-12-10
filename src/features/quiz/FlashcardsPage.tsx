@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import type { AnswerLog, Glossary, Term } from '../../types'
-import { getGlossary } from '../../content'
 import { store, useSettings } from '../../lib/store'
 import { shuffle, type TermDirection } from './engine'
 import { useAttemptSaver, useHotkeys } from './hooks'
 import { termsOf } from './lookup'
+import { readSection, sectionParams, useQuizGlossary } from './query'
 import { EmptyState, MissingContent } from './components/EmptyState'
 import { Highlighted } from './components/Highlighted'
 import { Segmented } from './components/Segmented'
@@ -20,12 +20,11 @@ const DIRECTIONS: { value: TermDirection; label: string }[] = [
 ]
 
 export function FlashcardsPage() {
-  const { glossaryId = '' } = useParams()
   const [params, setParams] = useSearchParams()
-  const glossary = getGlossary(glossaryId)
+  const glossary = useQuizGlossary()
   if (!glossary) return <MissingContent title="Терміни не знайдено" />
-  const section = params.get('section')
-  const changeSection = (s: string | null) => setParams(s ? { section: s } : {}, { replace: true })
+  const section = readSection(params)
+  const changeSection = (s: string | null) => setParams(sectionParams(s), { replace: true })
   // another section starts a new deck
   return <Deck key={`${glossary.id}|${section ?? ''}`} glossary={glossary} section={section} onSection={changeSection} />
 }

@@ -65,6 +65,8 @@ create table if not exists public.card_states (
 );
 
 alter table public.card_states add column if not exists synced_at timestamptz not null default now();
+-- ⭐ "difficult / important" mark (migration 002)
+alter table public.card_states add column if not exists starred boolean not null default false;
 create index if not exists card_states_user_synced_idx on public.card_states (user_id, synced_at);
 
 -- ── attempts (finished sessions, append-only) ────────────────
@@ -82,6 +84,9 @@ create table if not exists public.attempts (
   answers jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now()
 );
+
+-- per-session options shown on the result page (migration 002)
+alter table public.attempts add column if not exists config jsonb;
 
 create index if not exists attempts_user_started_idx on public.attempts (user_id, started_at);
 create index if not exists attempts_user_created_idx on public.attempts (user_id, created_at);
@@ -117,7 +122,8 @@ grant select, insert, update, delete on public.profiles, public.card_states, pub
 -- cards: JSON array of CardState objects (camelCase, as in src/types.ts).
 -- A row is only overwritten by a strictly newer updatedAt, so a stale
 -- device never overwrites newer progress. Cards older than the last
--- "reset progress" are ignored. Returns the number of rows written.
+-- "reset progress" are ignored. "starred" absent from a card (older app
+-- versions) keeps the stored value. Returns the number of rows written.
 create or replace function public.upsert_cards(cards jsonb)
 returns integer
 language sql
@@ -134,18 +140,23 @@ as $$
       round(coalesce(x.correct, 0))::int as correct,
       round(coalesce(x.wrong, 0))::int as wrong,
       round(coalesce(x."lastAt", 0))::bigint as last_at,
-      round(coalesce(x."updatedAt", 0))::bigint as updated_at
+      round(coalesce(x."updatedAt", 0))::bigint as updated_at,
+      x.starred as starred
     from jsonb_to_recordset(coalesce(upsert_cards.cards, '[]'::jsonb)) as x (
       "itemId" text, "setId" text, box numeric, due numeric, seen numeric,
-      correct numeric, wrong numeric, "lastAt" numeric, "updatedAt" numeric
+      correct numeric, wrong numeric, "lastAt" numeric, "updatedAt" numeric, starred boolean
     )
     where x."itemId" is not null
     order by x."itemId", x."updatedAt" desc
   ),
   written as (
     insert into public.card_states as c
-      (user_id, item_id, set_id, box, due, seen, correct, wrong, last_at, updated_at, synced_at)
-    select auth.uid(), i.item_id, i.set_id, i.box, i.due, i.seen, i.correct, i.wrong, i.last_at, i.updated_at, now()
+      (user_id, item_id, set_id, box, due, seen, correct, wrong, last_at, updated_at, starred, synced_at)
+    select auth.uid(), i.item_id, i.set_id, i.box, i.due, i.seen, i.correct, i.wrong, i.last_at, i.updated_at,
+      coalesce(i.starred,
+        (select s.starred from public.card_states s where s.user_id = auth.uid() and s.item_id = i.item_id),
+        false),
+      now()
     from incoming i
     where i.updated_at > coalesce(
       (select p.progress_reset_at from public.profiles p where p.id = auth.uid()), 0)
@@ -158,6 +169,7 @@ as $$
       wrong = excluded.wrong,
       last_at = excluded.last_at,
       updated_at = excluded.updated_at,
+      starred = excluded.starred,
       synced_at = now()
     where c.updated_at < excluded.updated_at
     returning 1
@@ -176,7 +188,7 @@ set search_path = ''
 as $$
   with written as (
     insert into public.attempts
-      (id, user_id, mode, set_id, started_at, finished_at, total, correct, score, duration_sec, answers)
+      (id, user_id, mode, set_id, started_at, finished_at, total, correct, score, duration_sec, answers, config)
     select
       x.id, auth.uid(), x.mode, x."setId",
       round(x."startedAt")::bigint,
@@ -185,10 +197,11 @@ as $$
       round(coalesce(x.correct, 0))::int,
       coalesce(x.score, 0)::real,
       round(coalesce(x."durationSec", 0))::int,
-      coalesce(x.answers, '[]'::jsonb)
+      coalesce(x.answers, '[]'::jsonb),
+      x.config
     from jsonb_to_recordset(coalesce(insert_attempts.items, '[]'::jsonb)) as x (
       id uuid, mode text, "setId" text, "startedAt" numeric, "finishedAt" numeric,
-      total numeric, correct numeric, score numeric, "durationSec" numeric, answers jsonb
+      total numeric, correct numeric, score numeric, "durationSec" numeric, answers jsonb, config jsonb
     )
     where x.id is not null and x.mode is not null and x."startedAt" is not null
       and x."startedAt" > coalesce(

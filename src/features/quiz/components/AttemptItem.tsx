@@ -5,6 +5,7 @@ import { findItem } from '../lookup'
 import { Feedback } from './Feedback'
 import { MatchQuestionView } from './MatchQuestionView'
 import { MultiQuestionView } from './MultiQuestionView'
+import { StarButton } from './StarButton'
 import { TermCard } from './TermQuestionView'
 import '../quiz.css'
 
@@ -20,6 +21,7 @@ function StatusChip({ log, grade }: { log: AnswerLog; grade?: Grade }) {
   if (log.picked === undefined) {
     return <span className={`chip ${log.correct ? 'chip-ok' : 'chip-warn'}`}>{log.correct ? 'Знаю' : 'Ще вчу'}</span>
   }
+  if (log.timedOut) return <span className="chip chip-muted">⏱ Час вийшов</span>
   if (isUnanswered(log)) return <span className="chip chip-muted">Без відповіді</span>
   if (log.correct) return <span className="chip chip-ok">✓ Правильно</span>
   if (grade && grade.score > 0) {
@@ -43,23 +45,34 @@ export function AttemptItem({ log, position }: Props) {
       </li>
     )
   }
-  if (found.kind === 'term') return <TermItem log={log} position={position} term={found.term} pool={found.glossary.terms} />
+  if (found.kind === 'term') return <TermItem log={log} position={position} term={found.term} pool={found.glossary.terms} setId={found.glossary.id} />
   return found.question.kind === 'multi' ? (
-    <MultiItem log={log} position={position} question={found.question} />
+    <MultiItem log={log} position={position} question={found.question} setId={found.set.id} />
   ) : (
-    <MatchItem log={log} position={position} question={found.question} />
+    <MatchItem log={log} position={position} question={found.question} setId={found.set.id} />
   )
 }
 
 interface FrameProps {
   log: AnswerLog
+  setId: string // for the ⭐ toggle
   label: string // number shown in the badge
   title: string
   grade?: Grade
   children: ReactNode
 }
 
-function Frame({ log, label, title, grade, children }: FrameProps) {
+/** Small extra notes: retries, re-asked at the end. */
+function Extras({ log }: { log: AnswerLog }) {
+  return (
+    <>
+      {log.repeat && <span className="chip chip-muted">Повтор</span>}
+      {log.tries && log.tries > 1 ? <span className="chip chip-muted">{log.tries} спроби</span> : null}
+    </>
+  )
+}
+
+function Frame({ log, setId, label, title, grade, children }: FrameProps) {
   return (
     <li className={`card qz-break${log.correct ? ' is-ok' : ''}`}>
       <details open={!log.correct}>
@@ -67,6 +80,8 @@ function Frame({ log, label, title, grade, children }: FrameProps) {
           <span className="qz-break-num">{label}</span>
           <span className="qz-break-title">{title}</span>
           <StatusChip log={log} grade={grade} />
+          <Extras log={log} />
+          <StarButton itemId={log.itemId} setId={setId} compact />
         </summary>
         <div className="qz-break-body">{children}</div>
       </details>
@@ -74,33 +89,45 @@ function Frame({ log, label, title, grade, children }: FrameProps) {
   )
 }
 
-function MultiItem({ log, position, question }: { log: AnswerLog; position: number; question: MultiQuestion }) {
+function MultiItem({ log, position, question, setId }: { log: AnswerLog; position: number; question: MultiQuestion; setId: string }) {
   const picked = log.picked ?? []
   const grade = gradeMulti(question, picked)
   return (
-    <Frame log={log} label={`№${question.number || position}`} title={question.prompt} grade={grade}>
+    <Frame log={log} setId={setId} label={`№${question.number || position}`} title={question.prompt} grade={grade}>
       {!isUnanswered(log) && <Feedback grade={grade} kind="multi" />}
       <MultiQuestionView question={question} order={question.choices.map((c) => c.id)} picked={picked} revealed />
     </Frame>
   )
 }
 
-function MatchItem({ log, position, question }: { log: AnswerLog; position: number; question: MatchQuestion }) {
+function MatchItem({ log, position, question, setId }: { log: AnswerLog; position: number; question: MatchQuestion; setId: string }) {
   const links = decodeMatch(log.picked)
   const grade = gradeMatch(question, links)
   return (
-    <Frame log={log} label={`№${question.number || position}`} title={question.prompt} grade={grade}>
+    <Frame log={log} setId={setId} label={`№${question.number || position}`} title={question.prompt} grade={grade}>
       {!isUnanswered(log) && <Feedback grade={grade} kind="match" />}
       <MatchQuestionView question={question} rightOptions={rightOptionsOf(question)} links={links} revealed />
     </Frame>
   )
 }
 
-function TermItem({ log, position, term, pool }: { log: AnswerLog; position: number; term: Term; pool: Term[] }) {
+function TermItem({
+  log,
+  position,
+  term,
+  pool,
+  setId,
+}: {
+  log: AnswerLog
+  position: number
+  term: Term
+  pool: Term[]
+  setId: string
+}) {
   const chosen = log.picked?.[0]
   const wrongPick = chosen && chosen !== term.id ? pool.find((t) => t.id === chosen) : undefined
   return (
-    <Frame log={log} label={String(position)} title={term.term}>
+    <Frame log={log} setId={setId} label={String(position)} title={term.term}>
       {wrongPick && (
         <div className="qz-wrong-pick">
           <span className="qz-match-fix-label">Твоя відповідь:</span> {wrongPick.term}

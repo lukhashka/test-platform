@@ -7,6 +7,7 @@ import { relativeTime } from '../../components/format'
 import { useDisplayName, useNow } from '../../components/hooks'
 import { useAuth } from '../../lib/auth'
 import { PasswordForm } from './PasswordForm'
+import { routes } from '../../lib/routes'
 
 export function AccountSection() {
   const auth = useAuth()
@@ -28,7 +29,7 @@ export function AccountSection() {
       <section className="card stack">
         <h2>Акаунт</h2>
         <p className="muted">Увійди, щоб прогрес зберігався в хмарі й був доступний на телефоні та комп’ютері.</p>
-        <Link to="/login" className="btn btn-primary">
+        <Link to={routes.login()} className="btn btn-primary">
           <Icon name="logIn" /> Увійти або зареєструватися
         </Link>
       </section>

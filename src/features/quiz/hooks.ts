@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { AnswerLog, Mode } from '../../types'
+import type { AnswerLog, AttemptConfig, Mode } from '../../types'
 import { store } from '../../lib/store'
 import { buildAttempt } from './engine'
 import { newId } from './lookup'
@@ -67,6 +67,8 @@ interface SaverOptions {
    * them as an attempt; omit it where an unfinished run must not count (exam).
    */
   progress?: AnswerLog[]
+  /** Session options stored on the attempt. */
+  config?: AttemptConfig
 }
 
 /**
@@ -74,20 +76,20 @@ interface SaverOptions {
  * result page; with nothing answered it just leaves to `exitTo`.
  * Saves at most once per session (guarded, also under StrictMode).
  */
-export function useAttemptSaver({ mode, setId, exitTo, progress }: SaverOptions) {
+export function useAttemptSaver({ mode, setId, exitTo, progress, config }: SaverOptions) {
   const navigate = useNavigate()
   const [startedAt] = useState(() => Date.now())
   const saved = useRef(false)
-  const latest = useRef({ mode, setId, startedAt, progress })
+  const latest = useRef({ mode, setId, startedAt, progress, config })
   useEffect(() => {
-    latest.current = { mode, setId, startedAt, progress }
+    latest.current = { mode, setId, startedAt, progress, config }
   })
 
   const save = (answers: AnswerLog[], total?: number) => {
     if (saved.current || answers.length === 0) return null
     saved.current = true
-    const { mode: m, setId: s, startedAt: t } = latest.current
-    const attempt = buildAttempt({ id: newId(), mode: m, setId: s, startedAt: t, finishedAt: Date.now(), answers, total })
+    const { mode: m, setId: s, startedAt: t, config: c } = latest.current
+    const attempt = buildAttempt({ id: newId(), mode: m, setId: s, startedAt: t, finishedAt: Date.now(), answers, total, config: c })
     store.saveAttempt(attempt)
     return attempt
   }

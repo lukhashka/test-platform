@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { Link } from 'react-router-dom'
+import { routes } from '../lib/routes'
 
 export function LogoMark({ size = 30 }: { size?: number }) {
   const id = useId()
@@ -7,8 +8,8 @@ export function LogoMark({ size = 30 }: { size?: number }) {
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#8b6cf0" />
-          <stop offset="1" stopColor="#f29cc0" />
+          <stop offset="0" style={{ stopColor: 'var(--accent)' }} />
+          <stop offset="1" style={{ stopColor: 'var(--pink)' }} />
         </linearGradient>
       </defs>
       <rect width="64" height="64" rx="18" fill={`url(#${id})`} />
@@ -19,7 +20,7 @@ export function LogoMark({ size = 30 }: { size?: number }) {
 
 export function Logo() {
   return (
-    <Link to="/" className="ui-logo" aria-label="Тренажер — на головну">
+    <Link to={routes.home()} className="ui-logo" aria-label="Тренажер — на головну">
       <LogoMark />
       <span>Тренажер</span>
     </Link>

@@ -1,20 +1,21 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import type { Attempt } from '../../types'
-import { getSet } from '../../content'
 import { useProgress } from '../../lib/store'
-import { toPoints } from './engine'
+import { routes } from '../../lib/routes'
+import { passed, toPoints } from './engine'
 import { MODE_LABELS, duration } from './format'
-import { homeOf } from './lookup'
+import { findItem, homeOf } from './lookup'
+import { useAttemptIdParam } from './query'
+import { describeConfig } from './session'
 import { AttemptItem } from './components/AttemptItem'
 import { MissingContent } from './components/EmptyState'
 import { ScoreRing } from './components/ScoreRing'
 import { Segmented } from './components/Segmented'
 import './quiz.css'
-import { routes } from '../../lib/routes'
 
 export function AttemptResultPage() {
-  const { attemptId = '' } = useParams()
+  const attemptId = useAttemptIdParam()
   const attempt = useProgress().attempts.find((a) => a.id === attemptId)
   if (!attempt) return <MissingContent title="Спробу не знайдено" />
   return <AttemptResult attempt={attempt} />
@@ -27,7 +28,10 @@ function cheer(score: number): string {
   return 'Варто повторити — усе вийде 💪'
 }
 
+const isCustom = (a: Attempt) => !!a.config?.custom
+
 function againPath(a: Attempt): string {
+  if (isCustom(a)) return routes.customTest()
   if (!a.setId || a.mode === 'review') return routes.review(a.setId ?? undefined)
   switch (a.mode) {
     case 'practice':
@@ -41,19 +45,35 @@ function againPath(a: Attempt): string {
   }
 }
 
-/** "Пройти помилки ще раз" works for test sets: wrong questions that still exist. */
+/**
+ * "Пройти помилки ще раз": wrong questions that still exist, practised in
+ * their set. A mixed attempt ("Свій тест", review) works when all of them
+ * come from one set.
+ */
 function retryWrongPath(a: Attempt): string | null {
-  const set = a.setId ? getSet(a.setId) : undefined
-  if (!set) return null
-  const inSet = new Set(set.questions.map((q) => q.id))
-  const wrong = a.answers.filter((x) => !x.correct && inSet.has(x.itemId)).map((x) => x.itemId)
-  return wrong.length ? routes.practice(set.id, { ids: wrong }) : null
+  const bySet = new Map<string, string[]>()
+  for (const x of a.answers) {
+    if (x.correct || x.repeat) continue
+    const found = findItem(x.itemId)
+    if (found?.kind !== 'question' || (a.setId && found.set.id !== a.setId)) continue
+    const ids = bySet.get(found.set.id) ?? []
+    if (!ids.includes(x.itemId)) ids.push(x.itemId)
+    bySet.set(found.set.id, ids)
+  }
+  if (bySet.size !== 1) return null
+  const [[setId, ids]] = [...bySet]
+  return routes.practice(setId, { ids })
+}
+
+function homeFor(a: Attempt) {
+  if (isCustom(a) && !a.setId) return { to: routes.customTest(), label: 'Свій тест', title: 'Свій тест' }
+  return homeOf(a.setId)
 }
 
 type Filter = 'all' | 'wrong'
 
 function AttemptResult({ attempt }: { attempt: Attempt }) {
-  const home = homeOf(attempt.setId)
+  const home = homeFor(attempt)
   const retry = retryWrongPath(attempt)
   const wrongCount = attempt.answers.filter((a) => !a.correct).length
   const [filter, setFilter] = useState<Filter>(wrongCount > 0 ? 'wrong' : 'all')
@@ -61,19 +81,29 @@ function AttemptResult({ attempt }: { attempt: Attempt }) {
     .map((log, i) => ({ log, position: i + 1 }))
     .filter(({ log }) => filter === 'all' || !log.correct)
   const isExam = attempt.mode === 'exam'
+  const verdict = passed(attempt)
+  const modeLine = describeConfig(attempt.config, attempt.mode)
 
   return (
     <div className="qz-page">
       <section className="card qz-result">
         <div className="qz-result-top">
-          <span className="chip">{MODE_LABELS[attempt.mode]}</span>
+          <span className="chip">{isCustom(attempt) ? `Свій тест · ${MODE_LABELS[attempt.mode]}` : MODE_LABELS[attempt.mode]}</span>
           <span className="muted small">
             {new Date(attempt.finishedAt).toLocaleString('uk-UA', { dateStyle: 'medium', timeStyle: 'short' })}
           </span>
         </div>
         <h1 className="qz-title">{home.title}</h1>
+        {modeLine.length > 0 && <p className="qz-mode-line">Режим: {modeLine.join(', ')}</p>}
         <ScoreRing score={attempt.score} caption={isExam ? `${toPoints(attempt.score)} / 100` : undefined} />
-        <p className="qz-cheer">{cheer(attempt.score)}</p>
+        {verdict !== null ? (
+          <p className="qz-cheer">
+            <span className={`chip ${verdict ? 'chip-ok' : 'chip-bad'}`}>{verdict ? '✓ Склала' : '✕ Не склала'}</span>{' '}
+            {verdict ? cheer(attempt.score) : `Потрібно ${attempt.config?.passPercent} зі 100 — ще трохи 💪`}
+          </p>
+        ) : (
+          <p className="qz-cheer">{cheer(attempt.score)}</p>
+        )}
         <dl className="qz-stats">
           <div>
             <dt>Правильно</dt>
@@ -102,8 +132,8 @@ function AttemptResult({ attempt }: { attempt: Attempt }) {
             <Link className={`btn ${retry ? 'btn-soft' : 'btn-primary'}`} to={againPath(attempt)}>
               Ще раз
             </Link>
-            <Link className="btn" to={home.to}>
-              {home.label}
+            <Link className="btn" to={home.to === againPath(attempt) ? routes.library() : home.to}>
+              {home.to === againPath(attempt) ? 'До бібліотеки' : home.label}
             </Link>
           </div>
         </div>

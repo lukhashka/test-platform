@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useDisplayName } from './hooks'
 import { Icon } from './Icon'
+import { routes } from '../lib/routes'
 
 export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
   const letter = name.trim().charAt(0).toUpperCase()
@@ -58,10 +59,10 @@ export function ProfileMenu() {
             <b>{name || (signedIn ? 'Мій профіль' : 'Гість')}</b>
             <span className="muted small">{signedIn ? user?.email : 'Прогрес на цьому пристрої'}</span>
           </div>
-          <Link role="menuitem" to="/settings" className="ui-menu-item">
+          <Link role="menuitem" to={routes.settings()} className="ui-menu-item">
             <Icon name="user" /> Профіль і налаштування
           </Link>
-          <Link role="menuitem" to="/stats" className="ui-menu-item">
+          <Link role="menuitem" to={routes.stats()} className="ui-menu-item">
             <Icon name="chart" /> Статистика
           </Link>
           {signedIn ? (
@@ -78,7 +79,7 @@ export function ProfileMenu() {
             </button>
           ) : (
             configured && (
-              <Link role="menuitem" to="/login" className="ui-menu-item">
+              <Link role="menuitem" to={routes.login()} className="ui-menu-item">
                 <Icon name="logIn" /> Увійти
               </Link>
             )

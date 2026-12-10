@@ -1,0 +1,138 @@
+/* InstallCard + iOS install sheet. Theme tokens only (all palettes + dark). */
+
+.inst-tile { width: 52px; height: 52px; flex: none; border-radius: 13px; box-shadow: var(--shadow); }
+.inst-stop-a { stop-color: var(--accent); }
+.inst-stop-b { stop-color: var(--pink); }
+.inst-tile-check { stroke: #fff; } /* same white mark as LogoMark */
+
+.inst-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.inst-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+
+/* variant="card" (Home) */
+.inst-card {
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--pink) 18%, transparent), transparent 60%),
+    linear-gradient(135deg, var(--accent-soft), var(--surface) 70%);
+  border-color: color-mix(in srgb, var(--accent) 25%, var(--border));
+}
+.inst-card-top { display: flex; align-items: flex-start; gap: 14px; }
+.inst-card h2 { margin: 0; font-size: 1.08rem; line-height: 1.3; }
+.inst-card p { margin: 0; color: var(--text-2); }
+.inst-card .inst-actions { margin-top: 16px; }
+
+/* variant="row" (Profile) */
+.inst-row { display: flex; align-items: flex-start; gap: 14px; }
+.inst-row .inst-tile { width: 44px; height: 44px; border-radius: 11px; }
+.inst-row .inst-actions { margin-top: 8px; }
+
+/* ── iOS bottom sheet ── */
+.inst-sheet:modal {
+  inset: auto 0 0 0;
+  width: 100%;
+  max-width: 520px;
+  max-height: 100%;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  overflow: visible;
+}
+.inst-sheet::backdrop {
+  background: color-mix(in srgb, var(--text) 38%, transparent);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+.inst-sheet-panel {
+  max-height: 92vh;
+  max-height: 92dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px max(20px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  animation: inst-sheet-in 0.32s var(--ease) both;
+}
+@keyframes inst-sheet-in {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .inst-sheet-panel { animation: none; }
+}
+.inst-sheet-grabber { width: 40px; height: 5px; margin: 0 auto 10px; border-radius: 999px; background: var(--border); }
+.inst-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.inst-sheet-head h2 { margin: 0; font-size: 1.2rem; }
+.inst-sheet-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.inst-sheet-lead { margin: 6px 0 14px; }
+
+.inst-steps { display: flex; flex-direction: column; gap: 16px; margin: 0 0 16px; padding: 0; list-style: none; }
+.inst-step { display: flex; flex-direction: column; gap: 10px; }
+.inst-step-text { display: flex; align-items: flex-start; gap: 10px; line-height: 1.45; }
+.inst-step-n {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.inst-hint { display: block; margin-top: 4px; color: var(--text-3); font-size: 0.85rem; }
+.inst-glyph { display: inline-block; vertical-align: -3px; margin: 0 1px; color: var(--accent-strong); }
+.inst-art { padding-left: 36px; }
+.inst-svg { display: block; width: 100%; max-width: 340px; height: auto; font-family: var(--font); }
+
+/* illustration parts */
+.inst-svg .a-panel { fill: var(--surface-2); stroke: var(--border); }
+.inst-svg .a-field { fill: var(--surface); stroke: var(--border); }
+.inst-svg .a-sep { stroke: var(--border); stroke-width: 1; }
+.inst-svg .a-ink { stroke: var(--text-2); }
+.inst-svg .a-dim { stroke: var(--text-3); }
+.inst-svg .a-accent { stroke: var(--accent-strong); }
+.inst-svg .a-ring { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; }
+.inst-svg .a-hl { fill: var(--accent-soft); }
+.inst-svg .a-url { fill: var(--text-2); font-size: 13px; }
+.inst-svg .a-label { fill: var(--text); font-size: 14px; }
+.inst-svg .a-small { fill: var(--text-3); font-size: 12px; }
+.inst-svg .a-strong { font-weight: 700; }
+.inst-svg .a-accent-text { fill: var(--accent-strong); }
+.inst-svg .a-ring { animation: inst-pulse 1.8s var(--ease) infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes inst-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .inst-svg .a-ring { animation: none; }
+}
+
+.inst-note {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--warn-soft);
+  color: var(--text);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.inst-note svg { flex: none; margin-top: 1px; color: var(--warn); }
+.inst-sheet:focus, .inst-sheet:focus-visible { outline: none; }

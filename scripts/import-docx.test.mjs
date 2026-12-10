@@ -251,12 +251,12 @@ describe('full build from sources/manifest.json', () => {
     expect(result.ok).toBe(true)
     expect([...result.files.keys()].sort()).toEqual(['glossary.hp-terms.json', 'set.hp-level-2.json', 'set.hp-level-3.json', 'subjects.json'])
     expect(result.files.get('subjects.json')).toEqual([
-      { id: 'hospodarske-pravo', title: 'Господарське право', emoji: '⚖️', setIds: ['hp-level-2', 'hp-level-3'], glossaryIds: ['hp-terms'] },
+      { id: 'hospodarske-pravo', slug: 'hospodarske-pravo', title: 'Господарське право', emoji: '⚖️', setIds: ['hp-level-2', 'hp-level-3'], glossaryIds: ['hp-terms'] },
     ])
     const s2 = result.files.get('set.hp-level-2.json')
-    expect(s2).toMatchObject({ id: 'hp-level-2', title: 'Тести · ІІ рівень', level: 2, date: '2024-11-11', source: 'tests-level-2.docx' })
+    expect(s2).toMatchObject({ id: 'hp-level-2', slug: 'testy-2-riven', title: 'Тести · ІІ рівень', level: 2, date: '2024-11-11', source: 'tests-level-2.docx' })
     expect(result.files.get('set.hp-level-3.json')).toMatchObject({ level: 3, date: '2024-11-14' })
-    expect(result.files.get('glossary.hp-terms.json')).toMatchObject({ title: 'Ключові терміни 2025', subjectId: 'hospodarske-pravo' })
+    expect(result.files.get('glossary.hp-terms.json')).toMatchObject({ slug: 'terminy', title: 'Ключові терміни 2025', subjectId: 'hospodarske-pravo' })
   })
 
   it('src/content/generated is up to date with sources (run `npm run import` if this fails)', () => {
@@ -409,6 +409,30 @@ describe('manifest validation', () => {
     expect(msgs.join('\n')).toMatch(/warning: unknown key "levle"/)
     expect(msgs.join('\n')).toMatch(/\.docx file name/)
     expect(msgs.join('\n')).toMatch(/"reason" is required/)
+  })
+  it('checks URL slugs: format, reserved words, duplicates per subject', () => {
+    const m = {
+      subjects: [
+        { id: 'a', slug: 'statystyka', title: 'A', files: [] },
+        { id: 'b', slug: 'Bad Slug', title: 'B', files: [] },
+        {
+          id: 'c',
+          title: 'C',
+          files: [
+            { file: 'x.docx', id: 'c-1', slug: 'testy', title: 'X' },
+            { file: 'y.docx', id: 'c-2', slug: 'testy', title: 'Y' },
+            { file: 'z.docx', id: 'c-3', title: 'Z' },
+          ],
+        },
+        { id: 'd', slug: 'c', title: 'D', files: [{ file: 'w.docx', id: 'd-1', slug: 'testy', title: 'W' }] },
+      ],
+    }
+    const msgs = validateManifest(m).map((i) => `${i.level}: ${i.message}`).join('\n')
+    expect(msgs).toMatch(/subject slug "statystyka" is taken/)
+    expect(msgs).toMatch(/"slug" must be a URL slug/)
+    expect(msgs).toMatch(/duplicate slug "testy" in this subject/)
+    expect(msgs).toMatch(/duplicate subject slug "c"/) // subject c has no slug → its id is its slug
+    expect(msgs.match(/duplicate slug/g)).toHaveLength(1) // same item slug in another subject is fine
   })
   it('extracts dates from file names', () => {
     expect(dateFromFileName('Тести 11.11.2024.docx')).toBe('2024-11-11')

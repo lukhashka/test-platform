@@ -1,20 +1,20 @@
 import { Link } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
 import { Icon } from '../components/Icon'
-import { MasteryBar } from '../components/MasteryBar'
-import { ScoreText } from '../components/ScoreText'
 import { count, percent } from '../components/format'
 import { content, getGlossary, getSet } from '../content'
-import { glossaryItemIds, lastAttemptFor, mastery, masteryShare, setItemIds } from '../lib/stats'
+import { routes } from '../lib/routes'
+import { mastery, masteryShare, subjectItemIds } from '../lib/stats'
 import { useProgress } from '../lib/store'
-import type { Glossary, TestSet } from '../types'
+import type { Subject } from '../types'
+import { GlossaryCard, SetCard } from './ContentCards'
 
 export function LibraryPage() {
   return (
     <div className="pg">
       <header className="pg-head">
-        <h1>Тести й терміни</h1>
-        <p>Обери, з чого почати сьогодні.</p>
+        <h1>Предмети</h1>
+        <p>Тести й терміни за предметами. Обери, з чого почати сьогодні.</p>
       </header>
 
       {content.subjects.length === 0 && (
@@ -25,73 +25,43 @@ export function LibraryPage() {
         </div>
       )}
 
-      {content.subjects.map((subject) => {
-        const sets = subject.setIds.map(getSet).filter((s) => s !== undefined)
-        const glossaries = subject.glossaryIds.map(getGlossary).filter((g) => g !== undefined)
-        return (
-          <section key={subject.id} className="pg-section">
-            <div className="pg-subject-head">
-              <span className="pg-subject-emoji" aria-hidden="true">
-                {subject.emoji}
-              </span>
-              <h2>{subject.title}</h2>
-            </div>
-            <div className="pg-lib-grid">
-              {sets.map((s) => (
-                <SetCard key={s.id} set={s} />
-              ))}
-              {glossaries.map((g) => (
-                <GlossaryCard key={g.id} glossary={g} />
-              ))}
-            </div>
-          </section>
-        )
-      })}
+      {content.subjects.map((subject) => (
+        <SubjectSection key={subject.id} subject={subject} />
+      ))}
     </div>
   )
 }
 
-function SetCard({ set }: { set: TestSet }) {
-  const { cards, attempts } = useProgress()
-  const m = mastery(cards, setItemIds(set))
-  const last = lastAttemptFor(attempts, set.id, ['practice', 'exam'])
-  return (
-    <Link to={`/set/${set.id}`} className="card pg-lib-card">
-      <span className="pg-lib-kind">Тест</span>
-      <h3>
-        {set.title}
-        <Icon name="chevronRight" />
-      </h3>
-      <div className="pg-link-meta">
-        <span>{count(set.questions.length, 'питання', 'питання', 'питань')}</span>
-        <span>вивчено {percent(masteryShare(m))}</span>
-        {last && (
-          <span>
-            останній результат <ScoreText score={last.score} />
-          </span>
-        )}
-      </div>
-      <MasteryBar mastery={m} />
-    </Link>
-  )
-}
-
-function GlossaryCard({ glossary }: { glossary: Glossary }) {
+function SubjectSection({ subject }: { subject: Subject }) {
   const { cards } = useProgress()
-  const m = mastery(cards, glossaryItemIds(glossary))
+  const sets = subject.setIds.map(getSet).filter((s) => s !== undefined)
+  const glossaries = subject.glossaryIds.map(getGlossary).filter((g) => g !== undefined)
+  const m = mastery(cards, subjectItemIds(subject, content.sets, content.glossaries))
+  const headingId = `subject-${subject.id}`
   return (
-    <Link to={`/glossary/${glossary.id}`} className="card pg-lib-card">
-      <span className="pg-lib-kind">Терміни</span>
-      <h3>
-        {glossary.title}
+    <section className="pg-section" aria-labelledby={headingId}>
+      <Link to={routes.subject(subject.id)} className="pg-subject-banner">
+        <span className="pg-subject-emoji" aria-hidden="true">
+          {subject.emoji}
+        </span>
+        <span className="pg-subject-banner-text">
+          <h2 id={headingId}>{subject.title}</h2>
+          <span className="muted small">
+            {count(sets.length, 'тест', 'тести', 'тестів')}
+            {glossaries.length > 0 && ` · ${count(glossaries.length, 'словник', 'словники', 'словників')}`} · вивчено{' '}
+            {percent(masteryShare(m))}
+          </span>
+        </span>
         <Icon name="chevronRight" />
-      </h3>
-      <div className="pg-link-meta">
-        <span>{count(glossary.terms.length, 'термін', 'терміни', 'термінів')}</span>
-        <span>{count(glossary.sections.length, 'розділ', 'розділи', 'розділів')}</span>
-        <span>вивчено {percent(masteryShare(m))}</span>
+      </Link>
+      <div className="pg-lib-grid">
+        {sets.map((s) => (
+          <SetCard key={s.id} set={s} showSubject />
+        ))}
+        {glossaries.map((g) => (
+          <GlossaryCard key={g.id} glossary={g} showSubject />
+        ))}
       </div>
-      <MasteryBar mastery={m} />
-    </Link>
+    </section>
   )
 }

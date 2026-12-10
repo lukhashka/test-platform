@@ -151,7 +151,7 @@
 .qz-opt.is-ok .qz-opt-note { color: var(--ok); }
 
 .qz-opt.is-bad { border-color: var(--bad); background: var(--bad-soft); }
-.qz-opt.is-bad .qz-opt-mark { background: var(--bad); border-color: var(--bad); }
+.qz-opt.is-bad .qz-opt-mark { background: var(--bad); border-color: var(--bad); color: var(--on-bad); }
 .qz-opt.is-bad .qz-opt-note { color: var(--bad); }
 
 .qz-opt.is-missed { border: 2px dashed var(--ok); background: var(--surface); }
@@ -259,7 +259,7 @@ button.qz-match-slot:active { transform: scale(0.99); }
   overflow: hidden;
 }
 .qz-sheet[open] { animation: qz-sheet-up 0.28s var(--ease); }
-.qz-sheet::backdrop { background: rgba(20, 12, 40, 0.45); backdrop-filter: blur(2px); }
+.qz-sheet::backdrop { background: color-mix(in srgb, var(--text) 40%, transparent); backdrop-filter: blur(2px); }
 @keyframes qz-sheet-up {
   from { transform: translateY(40px); opacity: 0; }
   to { transform: none; opacity: 1; }
@@ -495,3 +495,34 @@ button.qz-match-slot:active { transform: scale(0.99); }
   .qz-actions .btn { min-height: 48px; }
   .qz-grid-card { padding: 12px; }
 }
+
+/* ── Session options (start sheet) ────────────────────────── */
+.qz-more-btn { align-self: flex-start; padding-left: 4px; padding-right: 4px; color: var(--accent-strong); font-weight: 650; }
+.qz-more { display: flex; flex-direction: column; gap: 16px; padding: 14px; border-radius: var(--radius); background: var(--surface-2); }
+.qz-more[hidden] { display: none; }
+.qz-switches { display: flex; flex-direction: column; }
+.qz-num { width: 96px; }
+.qz-range { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--text-2); }
+.qz-check-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.qz-check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  border: 1.5px solid var(--border);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.qz-check:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.qz-check input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.qz-check-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.qz-subject-title { margin: 4px 0 0; font-size: 0.95rem; color: var(--text-2); }
+.qz-mode-line { margin: 0; color: var(--text-2); font-size: 0.9rem; }
+
+/* ── Star (difficult / important) ─────────────────────────── */
+.qz-star { gap: 4px; font-size: 1rem; }
+.qz-star.is-on { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
+.qz-star-label { font-size: 0.85rem; }
+.qz-break summary .qz-star { margin-left: auto; flex: none; }

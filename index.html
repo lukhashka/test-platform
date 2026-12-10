@@ -5,10 +5,57 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f7f3ff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1b1726" media="(prefers-color-scheme: dark)" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <meta name="description" content="Тренажер тестів з господарського права: тренування, іспит, інтервальне повторення та картки термінів." />
-    <meta name="apple-mobile-web-app-title" content="Тренажер" />
+    <!-- theme-boot -->
+    <!-- Sets data-theme / data-palette before the first paint and points theme-color at
+         the active --bg. Owned by src/lib/theme.ts (it keeps localStorage['tp:theme'] in
+         sync); BG must match the --bg values in theme.css (checked by theme.test.ts). -->
+    <script>
+      (function () {
+        var BG = { lavender: '#f7f3ff', rose: '#fdf4f6', mint: '#f2faf7', peach: '#fff7f1', sky: '#f3f8fe' };
+        var DARK_BG = '#17141f';
+        var s = null;
+        try { s = JSON.parse(localStorage.getItem('tp:theme')); } catch (e) {}
+        s = s || {};
+        var root = document.documentElement;
+        var p = Object.prototype.hasOwnProperty.call(BG, s.lightTheme) ? s.lightTheme : 'lavender';
+        root.setAttribute('data-palette', p);
+        if (s.theme === 'light' || s.theme === 'dark') root.setAttribute('data-theme', s.theme);
+        var dark = s.theme === 'dark' || (s.theme !== 'light' && !!window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+        var metas = document.querySelectorAll('meta[name="theme-color"]');
+        for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', dark ? DARK_BG : BG[p]);
+      })();
+    </script>
+    <!-- /theme-boot -->
     <title>Тренажер тестів</title>
+    <meta name="description" content="Тренажер тестів з господарського права: тренування, іспит, інтервальне повторення та картки термінів. Працює без інтернету." />
+    <!-- Personal tool: keep it out of search engines (see also public/robots.txt). -->
+    <meta name="robots" content="noindex, nofollow" />
+    <!-- Root-relative URLs: Vite prefixes the base, so they also work on deep (BrowserRouter) paths.
+         The <link rel="manifest"> is injected at build time by vite-plugin-pwa. -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Тренажер" />
+    <meta name="application-name" content="Тренажер" />
+    <meta name="format-detection" content="telephone=no" />
+    <!-- Link previews (Telegram, Viber, Instagram…): absolute URLs. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="uk_UA" />
+    <meta property="og:site_name" content="Тренажер тестів" />
+    <meta property="og:title" content="Тренажер тестів — господарське право" />
+    <meta property="og:description" content="Тренування, іспит, інтервальне повторення та картки термінів. Працює на телефоні й без інтернету." />
+    <meta property="og:url" content="https://lukhashka.github.io/test-platform/" />
+    <meta property="og:image" content="https://lukhashka.github.io/test-platform/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Тренажер тестів — господарське право" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Тренажер тестів — господарське право" />
+    <meta name="twitter:description" content="Тренування, іспит, інтервальне повторення та картки термінів. Працює на телефоні й без інтернету." />
+    <meta name="twitter:image" content="https://lukhashka.github.io/test-platform/og-image.png" />
   </head>
   <body>
     <div id="root"></div>

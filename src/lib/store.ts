@@ -17,6 +17,22 @@ export const DEFAULT_SETTINGS: Settings = {
   showHintCount: true,
   examMinutes: 20,
   examQuestionCount: 0,
+  practiceQuestionCount: 0,
+  termsQuestionCount: 20,
+  practiceMinutes: 0,
+  questionSeconds: 0,
+  showTimer: true,
+  feedbackMode: 'instant',
+  wrongAnswerMode: 'reveal',
+  retryLimit: 2,
+  partialCredit: true,
+  repeatMistakes: false,
+  autoAdvanceMs: 0,
+  examAllowBack: true,
+  examPassPercent: 0,
+  examConfirmSubmit: false,
+  vibration: false,
+  practiceSetupScreen: true,
   dailyGoal: 30,
   displayName: '',
 }
@@ -103,6 +119,14 @@ export const store = {
   recordAnswer(itemId: string, setId: string, correct: boolean, now = Date.now()) {
     const prev = state.cards[itemId] ?? newCard(itemId, setId, now)
     const card = applyAnswer(prev, correct, now)
+    commit({ ...state, cards: { ...state.cards, [itemId]: card } }, { type: 'cards', cards: [card] })
+  },
+
+  /** ⭐ on/off for an item. Bumps updatedAt (so the change wins merges) and syncs like any card change. */
+  toggleStar(itemId: string, setId: string, now = Date.now()) {
+    const prev = state.cards[itemId]
+    const base = prev ?? newCard(itemId, setId, now)
+    const card: CardState = { ...base, starred: !base.starred, updatedAt: prev ? Math.max(now, prev.updatedAt + 1) : now }
     commit({ ...state, cards: { ...state.cards, [itemId]: card } }, { type: 'cards', cards: [card] })
   },
 

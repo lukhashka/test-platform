@@ -6,11 +6,16 @@
 // • Signed out → store profile = 'guest'.
 // • E-mail links (confirmation, password recovery) are captured before the
 //   router renders (src/lib/supabase.ts) and turned into a session here.
+// • supabase-js is loaded lazily (own chunk, see supabase.ts): nothing here
+//   imports it at runtime. The client and the sync engine are created when the
+//   chunk arrives — never before the first paint (see sessionToRestore below);
+//   until then sync reads 'disabled'.
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react'
-import { isAuthRetryableFetchError, type SupabaseClient, type User } from '@supabase/supabase-js'
+import type { SupabaseClient, User } from '@supabase/supabase-js'
+import { afterFirstPaint, whenIdle } from '../app/idle'
 import { store } from './store'
-import { appUrl, authRedirect, supabase } from './supabase'
-import { DISABLED_SNAPSHOT, GUEST_PROFILE, createSyncEngine, type SyncSnapshot, type SyncStatus } from './sync'
+import { appUrl, authRedirect, loadSupabase, supabaseConfigured } from './supabase'
+import { DISABLED_SNAPSHOT, GUEST_PROFILE, createSyncEngine, type SyncEngine, type SyncSnapshot, type SyncStatus } from './sync'
 
 export type { SyncStatus }
 
@@ -35,7 +40,7 @@ export interface AuthContextValue {
    * `status === 'signed-in'` afterwards to tell them apart.
    */
   signUp(email: string, password: string, displayName: string): Promise<string | null>
-  /** Sends a password-recovery e-mail; its link opens #/settings?recovery=1 with `recovery` = true. */
+  /** Sends a password-recovery e-mail; its link opens routes.settings({ recovery: true }) with `recovery` = true. */
   resetPassword(email: string): Promise<string | null>
   signOut(): Promise<void>
   syncNow(): Promise<void>
@@ -58,7 +63,34 @@ export interface AuthContextValue {
 
 // ── Module-level singletons (StrictMode-safe: effects may run twice) ─────
 
-const engine = supabase ? createSyncEngine({ client: supabase, store }) : null
+let syncEngine: SyncEngine | null = null
+const syncListeners = new Set<() => void>()
+const emitSync = () => syncListeners.forEach((l) => l())
+
+let clientReady: Promise<SupabaseClient | null> | null = null
+
+/**
+ * The Supabase client; creates the sync engine alongside it (once).
+ * null in a guest-only build. Rejects if the chunk can't be downloaded
+ * (offline on a first visit); a later call retries.
+ */
+function getClient(): Promise<SupabaseClient | null> {
+  clientReady ??= loadSupabase().then(
+    (client) => {
+      if (client && !syncEngine) {
+        syncEngine = createSyncEngine({ client, store })
+        syncEngine.subscribe(emitSync)
+        emitSync()
+      }
+      return client
+    },
+    (e: unknown) => {
+      clientReady = null
+      throw e
+    },
+  )
+  return clientReady
+}
 
 interface AuthState {
   status: AuthContextValue['status']
@@ -67,7 +99,15 @@ interface AuthState {
   notice: string | null
 }
 
-let authState: AuthState = { status: supabase ? 'loading' : 'guest', user: null, recovery: false, notice: null }
+/**
+ * Supabase has work to do at startup: an e-mail link to consume or a stored
+ * session to restore → status starts 'loading' and supabase-js is fetched right
+ * after the first paint. Otherwise (a guest) the app starts as 'guest' at once and
+ * supabase-js is fetched when the browser is idle (ready for "Увійти").
+ */
+const sessionToRestore = supabaseConfigured && (authRedirect !== null || storedUser() !== null)
+
+let authState: AuthState = { status: sessionToRestore ? 'loading' : 'guest', user: null, recovery: false, notice: null }
 const authListeners = new Set<() => void>()
 
 function setAuth(patch: Partial<AuthState>) {
@@ -81,8 +121,13 @@ const subscribeAuth = (l: () => void) => {
   }
 }
 const getAuth = () => authState
-const noopSubscribe = () => () => {}
-const getDisabled = (): SyncSnapshot => DISABLED_SNAPSHOT
+const subscribeSync = (l: () => void) => {
+  syncListeners.add(l)
+  return () => {
+    syncListeners.delete(l)
+  }
+}
+const getSync = (): SyncSnapshot => (syncEngine ? syncEngine.getSnapshot() : DISABLED_SNAPSHOT)
 
 const NOT_CONFIGURED = 'Вхід не налаштовано: сайт працює лише в гостьовому режимі.'
 const NETWORK = 'Немає з’єднання з інтернетом. Перевірте мережу й спробуйте ще раз.'
@@ -100,6 +145,7 @@ function toAuthUser(u: User): AuthUser {
 
 /** Switch app state to a signed-in user (or to guest for null). Idempotent. */
 function applyUser(u: User | null) {
+  const engine = syncEngine
   if (!engine) return
   if (!u) {
     if (engine.getUserId()) engine.stop()
@@ -176,7 +222,7 @@ interface ErrorLike {
 
 function isNetworkError(e: ErrorLike): boolean {
   return (
-    isAuthRetryableFetchError(e) ||
+    e.name === 'AuthRetryableFetchError' || // = supabase-js isAuthRetryableFetchError(), without importing it
     e.status === 0 ||
     /failed to fetch|networkerror|load failed|network request failed|fetch failed/i.test(e.message ?? '')
   )
@@ -240,9 +286,11 @@ function linkErrorMessage(code: string): string {
 // ── Actions (stable, module-level) ───────────────────────────
 
 async function signIn(email: string, password: string): Promise<string | null> {
-  if (!supabase) return NOT_CONFIGURED
+  if (!supabaseConfigured) return NOT_CONFIGURED
   if (!email.trim() || !password) return 'Введіть пошту й пароль.'
   try {
+    const supabase = await getClient()
+    if (!supabase) return NOT_CONFIGURED
     const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     if (error) return authErrorMessage(error)
     applyUser(data.user) // doesn't wait for the first sync
@@ -253,11 +301,13 @@ async function signIn(email: string, password: string): Promise<string | null> {
 }
 
 async function signUp(email: string, password: string, displayName: string): Promise<string | null> {
-  if (!supabase) return NOT_CONFIGURED
+  if (!supabaseConfigured) return NOT_CONFIGURED
   const mail = email.trim()
   const name = displayName.trim()
   if (!mail || !password) return 'Введіть пошту й пароль.'
   try {
+    const supabase = await getClient()
+    if (!supabase) return NOT_CONFIGURED
     const { data, error } = await supabase.auth.signUp({
       email: mail,
       password,
@@ -280,9 +330,11 @@ async function signUp(email: string, password: string, displayName: string): Pro
 }
 
 async function resetPassword(email: string): Promise<string | null> {
-  if (!supabase) return NOT_CONFIGURED
+  if (!supabaseConfigured) return NOT_CONFIGURED
   if (!email.trim()) return 'Введіть пошту.'
   try {
+    const supabase = await getClient()
+    if (!supabase) return NOT_CONFIGURED
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: appUrl() })
     return error ? authErrorMessage(error) : null
   } catch (e) {
@@ -291,9 +343,11 @@ async function resetPassword(email: string): Promise<string | null> {
 }
 
 async function updatePassword(newPassword: string): Promise<string | null> {
-  if (!supabase) return NOT_CONFIGURED
+  if (!supabaseConfigured) return NOT_CONFIGURED
   if (!newPassword) return 'Введіть новий пароль.'
   try {
+    const supabase = await getClient()
+    if (!supabase) return NOT_CONFIGURED
     const { error } = await supabase.auth.updateUser({ password: newPassword })
     if (error) return authErrorMessage(error)
     setAuth({ recovery: false })
@@ -304,6 +358,8 @@ async function updatePassword(newPassword: string): Promise<string | null> {
 }
 
 async function signOut(): Promise<void> {
+  const supabase = await getClient().catch(() => null)
+  const engine = syncEngine
   if (!supabase || !engine) return
   // Best effort: push pending changes (they also stay in the outbox for the next sign-in).
   await Promise.race([engine.flush(), new Promise((r) => setTimeout(r, 3000))]).catch(() => undefined)
@@ -317,7 +373,7 @@ async function signOut(): Promise<void> {
 }
 
 async function syncNow(): Promise<void> {
-  await engine?.syncNow()
+  await syncEngine?.syncNow()
 }
 
 const cancelRecovery = () => setAuth({ recovery: false })
@@ -344,41 +400,59 @@ const guestValue: AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue>(guestValue)
 
-const subscribeSync = engine ? engine.subscribe : noopSubscribe
-const getSync = engine ? engine.getSnapshot : getDisabled
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const auth = useSyncExternalStore(subscribeAuth, getAuth, getAuth)
   const sync = useSyncExternalStore(subscribeSync, getSync, getSync)
 
   useEffect(() => {
-    const client = supabase
-    if (!client) return
+    if (!supabaseConfigured) return
     let ready = false
     let active = true
-    const { data } = client.auth.onAuthStateChange((event, session) => {
-      if (event === 'PASSWORD_RECOVERY') setAuth({ recovery: true })
-      if (!ready || event === 'INITIAL_SESSION') return
-      // Don't call Supabase inside this callback (it holds the auth lock): defer.
-      setTimeout(() => {
+    let unsubscribe = () => {}
+
+    const onClient = (client: SupabaseClient | null) => {
+      if (!client || !active) return
+      const { data } = client.auth.onAuthStateChange((event, session) => {
+        if (event === 'PASSWORD_RECOVERY') setAuth({ recovery: true })
+        if (!ready || event === 'INITIAL_SESSION') return
+        // Don't call Supabase inside this callback (it holds the auth lock): defer.
+        setTimeout(() => {
+          if (!active) return
+          if (session?.user) applyUser(session.user)
+          else if (event === 'SIGNED_OUT') applyUser(null)
+        }, 0)
+      })
+      unsubscribe = () => data.subscription.unsubscribe()
+      void boot(client).then(() => {
+        ready = true
+      })
+    }
+    // supabase-js chunk failed to download (offline on a very first visit; later
+    // visits get it from the service-worker precache): run as guest — progress made
+    // meanwhile migrates into the account on sign-in — and retry once back online.
+    const attempt = () => {
+      getClient().then(onClient, (e: unknown) => {
         if (!active) return
-        if (session?.user) applyUser(session.user)
-        else if (event === 'SIGNED_OUT') applyUser(null)
-      }, 0)
-    })
-    void boot(client).then(() => {
-      ready = true
-    })
+        console.warn('[auth] could not load Supabase', e)
+        if (authState.status === 'loading') setAuth({ status: 'guest' })
+        window.addEventListener('online', attempt, { once: true })
+      })
+    }
+    // Never before the first paint (see sessionToRestore).
+    const cancelStart = sessionToRestore ? afterFirstPaint(attempt) : whenIdle(attempt, 1500)
+
     return () => {
       active = false
-      data.subscription.unsubscribe()
+      cancelStart()
+      window.removeEventListener('online', attempt)
+      unsubscribe()
     }
   }, [])
 
   const value = useMemo<AuthContextValue>(
     () => ({
       ...guestValue,
-      configured: !!supabase,
+      configured: supabaseConfigured,
       status: auth.status,
       user: auth.user,
       recovery: auth.recovery,

@@ -14,9 +14,11 @@ function feedbackText(g: Grade, kind: SessionItem['type']): string {
 interface Props {
   grade: Grade
   kind: SessionItem['type']
+  /** Appended after the verdict, e.g. "з 2-ї спроби". */
+  note?: string
 }
 
-export function Feedback({ grade, kind }: Props) {
+export function Feedback({ grade, kind, note }: Props) {
   const tone = grade.correct ? 'ok' : grade.score > 0 ? 'part' : 'bad'
   return (
     <p className={`qz-feedback is-${tone}`} role="status">
@@ -24,6 +26,7 @@ export function Feedback({ grade, kind }: Props) {
         {grade.correct ? '✓' : grade.score > 0 ? '◐' : '✕'}
       </span>
       {feedbackText(grade, kind)}
+      {note && <span className="qz-feedback-note"> · {note}</span>}
     </p>
   )
 }

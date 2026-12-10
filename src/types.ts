@@ -34,7 +34,9 @@ export interface MatchQuestion {
 export type Question = MultiQuestion | MatchQuestion
 
 export interface TestSet {
-  id: string // slug, e.g. "hp-level-2"
+  id: string // stable internal id, e.g. "hp-level-2" (progress is keyed by it)
+  /** URL segment inside the subject, e.g. "testy-2-riven" (see src/lib/routes.ts). Absent = id. */
+  slug?: string
   subjectId: string // e.g. "hospodarske-pravo"
   title: string // e.g. "Тести · ІІ рівень"
   level?: number
@@ -54,6 +56,8 @@ export interface Term {
 
 export interface Glossary {
   id: string // e.g. "hp-terms"
+  /** URL segment inside the subject, e.g. "terminy". Absent = id. */
+  slug?: string
   subjectId: string
   title: string
   source: string
@@ -63,6 +67,8 @@ export interface Glossary {
 
 export interface Subject {
   id: string
+  /** First URL segment, e.g. "hospodarske-pravo". Absent = id. */
+  slug?: string
   title: string
   emoji: string
   setIds: string[]
@@ -94,6 +100,8 @@ export interface CardState {
   wrong: number
   lastAt: number // epoch ms of last answer
   updatedAt: number // epoch ms; last-write-wins when merging
+  /** ⭐ marked as difficult/important (absent = not starred; older data has no field). */
+  starred?: boolean
 }
 
 export type Mode = 'practice' | 'exam' | 'review' | 'flashcards' | 'terms-quiz'
@@ -106,6 +114,31 @@ export interface AnswerLog {
   ms?: number // time spent on the item
   /** Engine-specific encoding of what the user picked (see src/features/quiz/engine.ts). */
   picked?: string[]
+  /** "Retry" mode: how many checks it took (absent = 1). correct/score/picked are the FIRST try. */
+  tries?: number
+  /** The per-question timer ran out (logged as unanswered: score 0, picked = []). */
+  timedOut?: boolean
+  /** Re-asked at the end of the session ("repeat mistakes"); not counted in total/score. */
+  repeat?: boolean
+}
+
+/** Options a session ran with, stored on its Attempt. Every field optional (older attempts have none). */
+export interface AttemptConfig {
+  feedback?: 'instant' | 'end'
+  onWrong?: 'reveal' | 'retry' | 'on-demand'
+  retries?: number
+  minutes?: number // total time limit; 0 / absent = none
+  questionSec?: number // per-question timer; 0 / absent = none
+  source?: 'all' | 'wrong' | 'new' | 'starred'
+  range?: [number, number] // source question numbers, inclusive; 0 = open end
+  hints?: boolean
+  partialCredit?: boolean
+  repeatMistakes?: boolean
+  allowBack?: boolean // exam
+  passPercent?: number // exam; 0 / absent = no pass/fail verdict
+  /** Built in "Свій тест"; setIds = the sets it mixed. */
+  custom?: boolean
+  setIds?: string[]
 }
 
 /** One finished (or abandoned) session. Append-only. */
@@ -120,6 +153,8 @@ export interface Attempt {
   score: number // 0..1 average
   durationSec: number
   answers: AnswerLog[]
+  /** Session options (absent on older attempts). */
+  config?: AttemptConfig
 }
 
 /** The five light palettes; dark mode has a single palette. See src/lib/theme.ts. */
@@ -136,6 +171,24 @@ export interface Settings {
   showHintCount: boolean // show "(обери 3)" in practice mode
   examMinutes: number // default exam duration
   examQuestionCount: number // 0 = all
+  // Added later: may be missing in stored/synced settings and are filled from
+  // DEFAULT_SETTINGS on load. The defaults reproduce the original behaviour.
+  practiceQuestionCount: number // 0 = all
+  termsQuestionCount: number // terms quiz; 0 = all
+  practiceMinutes: number // total limit for practice / terms quiz; 0 = off
+  questionSeconds: number // per-question timer; 0 = off
+  showTimer: boolean // false = countdown hidden until the last minute
+  feedbackMode: 'instant' | 'end' // practice: verdict after each answer / only on the result page
+  wrongAnswerMode: 'reveal' | 'retry' | 'on-demand' // after a wrong answer (instant feedback)
+  retryLimit: number // tries per question in 'retry' mode
+  partialCredit: boolean // false = all-or-nothing scoring
+  repeatMistakes: boolean // re-ask wrong items once at the end of the session
+  autoAdvanceMs: number // next question after a correct answer; 0 = off
+  examAllowBack: boolean
+  examPassPercent: number // 0 = no pass/fail verdict
+  examConfirmSubmit: boolean // always confirm (otherwise only when questions are unanswered)
+  vibration: boolean
+  practiceSetupScreen: boolean // start sheet before practice
 
   // ── Profile ──
   dailyGoal: number // answers per day

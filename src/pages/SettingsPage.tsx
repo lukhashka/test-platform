@@ -10,6 +10,7 @@ import { DataSection } from './settings/DataSection'
 import { PracticeSection } from './settings/PracticeSection'
 
 import { numberOptions } from './settings/options'
+import { InstallCard } from '../app/InstallCard'
 
 const update = (patch: Partial<Settings>) => store.updateSettings(patch)
 
@@ -26,6 +27,7 @@ export function SettingsPage() {
 
       {recovery && <RecoveryCard />}
       <AccountSection />
+      <InstallCard variant="row" />
       <AppearanceSection />
 
       <section className="card">

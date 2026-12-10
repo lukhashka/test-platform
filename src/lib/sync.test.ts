@@ -37,7 +37,8 @@ function createFakeSupabase(userId: string) {
   let clock = Date.parse('2026-01-01T00:00:00Z')
   const serverNow = () => new Date((clock += 1000)).toISOString()
   const calls: { kind: 'rpc' | 'select'; name: string; args?: Row }[] = []
-  const state = { offline: false }
+  // missingColumns: e.g. 'card_states.starred' = migration 002 not run yet
+  const state = { offline: false, missingColumns: new Set<string>() }
   const resetAt = () => Number(tables.profiles.get(userId)?.progress_reset_at ?? 0)
   const profile = () => {
     let p = tables.profiles.get(userId)
@@ -55,7 +56,9 @@ function createFakeSupabase(userId: string) {
         if (c.updatedAt <= resetAt()) continue
         const cur = tables.card_states.get(c.itemId)
         if (cur && Number(cur.updated_at) >= c.updatedAt) continue
-        tables.card_states.set(c.itemId, cardRow(c, serverNow()))
+        // like the SQL: a card without "starred" keeps the stored value
+        const starred = c.starred ?? (cur?.starred as boolean | undefined) ?? false
+        tables.card_states.set(c.itemId, { ...cardRow(c, serverNow()), starred })
         n++
       }
       return n
@@ -91,8 +94,10 @@ function createFakeSupabase(userId: string) {
     private sorts: string[] = []
     private window: [number, number] | null = null
     private single = false
+    private cols: string[] = []
     constructor(private table: string) {}
-    select() {
+    select(cols = '') {
+      this.cols = cols.split(',').filter(Boolean)
       return this
     }
     eq(col: string, v: unknown) {
@@ -119,6 +124,11 @@ function createFakeSupabase(userId: string) {
     then<A, B>(ok?: ((v: unknown) => A | PromiseLike<A>) | null, fail?: ((e: unknown) => B | PromiseLike<B>) | null) {
       calls.push({ kind: 'select', name: this.table })
       if (state.offline) return Promise.resolve(networkError).then(ok, fail)
+      const missing = this.cols.find((c) => state.missingColumns.has(`${this.table}.${c}`))
+      if (missing) {
+        const error = { message: `column ${this.table}.${missing} does not exist`, code: '42703' }
+        return Promise.resolve({ data: null, error, status: 400 }).then(ok, fail)
+      }
       let rows = [...tables[this.table].values()].filter((r) => this.filters.every((f) => f(r)))
       rows.sort((a, b) => {
         for (const s of this.sorts) {
@@ -160,6 +170,7 @@ function cardRow(c: CardState, syncedAt: string): Row {
     last_at: c.lastAt,
     updated_at: c.updatedAt,
     synced_at: syncedAt,
+    starred: c.starred ?? false,
   }
 }
 
@@ -176,6 +187,7 @@ function attemptRow(a: Attempt, createdAt: string): Row {
     duration_sec: a.durationSec,
     answers: a.answers,
     created_at: createdAt,
+    config: a.config ?? null,
   }
 }
 
@@ -420,5 +432,73 @@ describe('reset progress', () => {
     expect(Object.keys(store.getState().cards)).toEqual(['qNew'])
     expect(store.getState().attempts).toEqual([])
     expect(engine.getSnapshot().pending).toBe(0)
+  })
+})
+
+describe('starred (⭐) and session config', () => {
+  it('store.toggleStar flips the flag, bumps updatedAt and emits a cards change', () => {
+    const changes: unknown[] = []
+    const off = store.onLocalChange((c) => changes.push(c))
+    store.toggleStar('q1', 's1', 5_000)
+    expect(store.getState().cards.q1).toMatchObject({ starred: true, seen: 0, setId: 's1', updatedAt: 5_000 })
+    store.recordAnswer('q1', 's1', true, 6_000)
+    expect(store.getState().cards.q1).toMatchObject({ starred: true, seen: 1 }) // answering keeps the star
+    store.toggleStar('q1', 's1', 6_000) // same ms as the last change: still strictly newer
+    expect(store.getState().cards.q1).toMatchObject({ starred: false, updatedAt: 6_001 })
+    off()
+    expect(changes).toHaveLength(3)
+    expect(changes[2]).toMatchObject({ type: 'cards', cards: [{ itemId: 'q1', starred: false }] })
+  })
+
+  it('pushes and pulls the star and the attempt config', async () => {
+    const A = '44444444-4444-4444-8444-444444444444'
+    const fake = createFakeSupabase(U)
+    fake.tables.card_states.set('q9', { ...cardRow(card('q9', 50), fake.serverNow()), starred: true })
+    const engine = makeEngine(fake)
+    await engine.start(U)
+    expect(store.getState().cards.q9.starred).toBe(true)
+
+    store.toggleStar('q1', 's1', Date.now())
+    store.saveAttempt({ ...attempt(A, Date.now()), config: { minutes: 20, hints: false } })
+    await engine.flush()
+    const pushed = fake.calls.find((c) => c.name === 'upsert_cards')!.args!.cards as CardState[]
+    expect(pushed[0]).toMatchObject({ itemId: 'q1', starred: true })
+    expect(fake.tables.card_states.get('q1')).toMatchObject({ starred: true })
+    expect(fake.tables.attempts.get(A)).toMatchObject({ config: { minutes: 20, hints: false } })
+
+    // a card pushed without the field (older app) keeps the stored star
+    await fake.client.rpc('upsert_cards', { cards: [card('q9', 60)] })
+    expect(fake.tables.card_states.get('q9')).toMatchObject({ starred: true, updated_at: 60 })
+
+    // fresh device: pull maps both back
+    store.switchProfile('__other__')
+    store.clearProfile(U)
+    memory.clear()
+    const engine2 = makeEngine(fake)
+    engine.stop()
+    await engine2.start(U)
+    expect(store.getState().cards.q1.starred).toBe(true)
+    expect(store.getState().attempts.find((a) => a.id === A)?.config).toEqual({ minutes: 20, hints: false })
+    expect(store.getState().cards.q9.starred).toBe(true)
+  })
+
+  it('keeps syncing when migration 002 has not run (columns missing)', async () => {
+    const A = '55555555-5555-4555-8555-555555555555'
+    const fake = createFakeSupabase(U)
+    fake.state.missingColumns = new Set(['card_states.starred', 'attempts.config'])
+    fake.tables.card_states.set('q2', cardRow(card('q2', 70), fake.serverNow()))
+    fake.tables.attempts.set(A, attemptRow(attempt(A, 80), fake.serverNow()))
+    const engine = makeEngine(fake)
+    await engine.start(U)
+    expect(engine.getSnapshot()).toMatchObject({ status: 'idle', error: null })
+    expect(store.getState().cards.q2).toBeDefined()
+    expect(store.getState().cards.q2.starred).toBeUndefined()
+    expect(store.getState().attempts.map((a) => a.id)).toContain(A)
+
+    // later pulls go straight to the old columns
+    fake.calls.length = 0
+    await engine.pull()
+    expect(fake.calls.filter((c) => c.kind === 'select' && c.name === 'card_states')).toHaveLength(1)
+    expect(engine.getSnapshot().status).toBe('idle')
   })
 })

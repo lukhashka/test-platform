@@ -1,6 +1,7 @@
 import type {
   AnswerLog,
   Attempt,
+  AttemptConfig,
   CardState,
   ContentIndex,
   MatchQuestion,
@@ -202,12 +203,70 @@ export function decodeMatch(picked: readonly string[] = []): Record<string, stri
   return links
 }
 
-export function toAnswerLog(item: SessionItem, answer: Answer, at: number, ms?: number): AnswerLog {
+/** Points for a grade: partial credit, or strict all-or-nothing. */
+export const scoreOf = (g: Grade, partialCredit = true) => (partialCredit ? g.score : g.correct ? 1 : 0)
+
+export function toAnswerLog(item: SessionItem, answer: Answer, at: number, ms?: number, partialCredit = true): AnswerLog {
   const g = grade(item, answer)
-  return { itemId: itemIdOf(item), correct: g.correct, score: g.score, at, ms, picked: encodePicked(answer) }
+  return { itemId: itemIdOf(item), correct: g.correct, score: scoreOf(g, partialCredit), at, ms, picked: encodePicked(answer) }
 }
 
-/** `total` may exceed answers.length (exam: unanswered count as 0). */
+/** The per-question timer ran out: counts as unanswered. */
+export function timeoutLog(item: SessionItem, at: number, ms?: number): AnswerLog {
+  return { itemId: itemIdOf(item), correct: false, score: 0, at, ms, picked: [], timedOut: true }
+}
+
+export type WrongMode = 'reveal' | 'retry' | 'on-demand'
+
+export interface TryResult {
+  /** What gets logged: always the FIRST try's verdict/picked; `tries` counts the checks. */
+  log: AnswerLog
+  /** Grade of the answer just checked (what the feedback shows). */
+  grade: Grade
+  /** No more tries for this item: the log is final. */
+  done: boolean
+  /** This was the first check of the item (record it in spaced repetition). */
+  first: boolean
+}
+
+/**
+ * One "Перевірити" press. In 'retry' mode a wrong answer may be changed and
+ * checked again up to `retries` checks in total; the score is still the
+ * first try's (so retries never inflate results), the log only counts them.
+ */
+export function checkTry(
+  item: SessionItem,
+  answer: Answer,
+  prev: AnswerLog | null,
+  opts: { onWrong: WrongMode; retries: number; partialCredit: boolean; at: number; ms?: number },
+): TryResult {
+  const g = grade(item, answer)
+  const first = prev === null
+  const tries = first ? 1 : (prev.tries ?? 1) + 1
+  const base = first ? toAnswerLog(item, answer, opts.at, opts.ms, opts.partialCredit) : { ...prev, ms: opts.ms ?? prev.ms }
+  const log = tries > 1 ? { ...base, tries } : base
+  const done = g.correct || opts.onWrong !== 'retry' || tries >= Math.max(1, opts.retries)
+  return { log, grade: g, done, first }
+}
+
+/** A queued item; `repeat` = re-asked at the end because it went wrong the first time. */
+export interface QueueEntry {
+  item: SessionItem
+  repeat: boolean
+}
+
+export const toQueue = (items: readonly SessionItem[]): QueueEntry[] => items.map((item) => ({ item, repeat: false }))
+
+/** "Repeat mistakes": a wrong (or timed-out) first-round item goes to the end of the queue, once. */
+export function requeue(queue: readonly QueueEntry[], entry: QueueEntry, log: AnswerLog, repeatMistakes: boolean): QueueEntry[] {
+  if (!repeatMistakes || entry.repeat || log.correct) return queue.slice()
+  return [...queue, { item: entry.item, repeat: true }]
+}
+
+/**
+ * `total` may exceed the answers (exam: unanswered count as 0). Repeated
+ * items (`repeat: true`) are kept in `answers` but not counted.
+ */
 export function buildAttempt(input: {
   id: string
   mode: Mode
@@ -216,9 +275,11 @@ export function buildAttempt(input: {
   finishedAt: number
   answers: AnswerLog[]
   total?: number
+  config?: AttemptConfig
 }): Attempt {
-  const total = input.total ?? input.answers.length
-  const sum = input.answers.reduce((s, a) => s + a.score, 0)
+  const counted = input.answers.filter((a) => !a.repeat)
+  const total = input.total ?? counted.length
+  const sum = counted.reduce((s, a) => s + a.score, 0)
   return {
     id: input.id,
     mode: input.mode,
@@ -226,24 +287,53 @@ export function buildAttempt(input: {
     startedAt: input.startedAt,
     finishedAt: input.finishedAt,
     total,
-    correct: input.answers.filter((a) => a.correct).length,
+    correct: counted.filter((a) => a.correct).length,
     score: total > 0 ? sum / total : 0,
     durationSec: Math.max(0, Math.round((input.finishedAt - input.startedAt) / 1000)),
     answers: input.answers,
+    ...(input.config ? { config: input.config } : {}),
   }
 }
 
 /** Score 0..1 → points out of 100. */
 export const toPoints = (score: number) => Math.round(score * 100)
 
+/** Pass / fail against the attempt's threshold; null when it had none. */
+export function passed(attempt: Pick<Attempt, 'score' | 'config'>): boolean | null {
+  const pct = attempt.config?.passPercent ?? 0
+  return pct > 0 ? toPoints(attempt.score) >= pct : null
+}
+
 // ── Queues ───────────────────────────────────────────────────
 
 /** Answered wrong at least once and not yet mastered. */
 export const isStruggling = (card: CardState | undefined) => !!card && card.wrong > 0 && card.box < MASTERED_BOX
 
+/** Where the questions of a session come from. */
+export type SourceFilter = 'all' | 'wrong' | 'new' | 'starred'
+
+export function matchesSource(card: CardState | undefined, source: SourceFilter): boolean {
+  switch (source) {
+    case 'wrong':
+      return isStruggling(card)
+    case 'new':
+      return cardStatus(card) === 'new'
+    case 'starred':
+      return !!card?.starred
+    default:
+      return true
+  }
+}
+
+/** Source number within [from, to]; 0 = open end. */
+export const inRange = (n: number, from: number, to: number) => (!(from > 0) || n >= from) && (!(to > 0) || n <= to)
+
 export interface PracticeFilter {
-  only?: 'wrong' | 'new'
+  only?: Exclude<SourceFilter, 'all'>
   ids?: string[]
+  /** Source numbers ("№"), inclusive; 0 = open end. */
+  from?: number
+  to?: number
 }
 
 /** Filter a set's questions for practice; `ids` keeps the given order. */
@@ -257,8 +347,8 @@ export function selectQuestions(
     const byId = new Map(questions.map((q) => [q.id, q]))
     out = filter.ids.flatMap((id) => byId.get(id) ?? [])
   }
-  if (filter.only === 'wrong') out = out.filter((q) => isStruggling(cards[q.id]))
-  if (filter.only === 'new') out = out.filter((q) => cardStatus(cards[q.id]) === 'new')
+  if (filter.only) out = out.filter((q) => matchesSource(cards[q.id], filter.only!))
+  if (filter.from || filter.to) out = out.filter((q) => inRange(q.number, filter.from ?? 0, filter.to ?? 0))
   return out
 }
 
@@ -266,6 +356,17 @@ export function selectQuestions(
 export function pickExamQuestions<T>(questions: readonly T[], count: number, rng: Rng = Math.random): T[] {
   const all = shuffle(questions, rng)
   return count > 0 ? all.slice(0, count) : all
+}
+
+/**
+ * Order and trim a pool: shuffled → the first `count` of a shuffle;
+ * document order → a random subset of `count`, kept in document order.
+ */
+export function orderAndTrim<T>(items: readonly T[], count: number, shuffled: boolean, rng: Rng = Math.random): T[] {
+  if (shuffled) return pickExamQuestions(items, count, rng)
+  if (count <= 0 || count >= items.length) return items.slice()
+  const keep = new Set(shuffle(items.map((_, i) => i), rng).slice(0, count))
+  return items.filter((_, i) => keep.has(i))
 }
 
 export interface ReviewRef {

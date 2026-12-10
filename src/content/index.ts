@@ -28,3 +28,20 @@ export const getSubject = (id: string) => subjects.find((s) => s.id === id)
 export const itemIndex = new Map<string, { setId: string; kind: 'question' | 'term' }>()
 for (const s of sets) for (const q of s.questions) itemIndex.set(q.id, { setId: s.id, kind: 'question' })
 for (const g of glossaries) for (const t of g.terms) itemIndex.set(t.id, { setId: g.id, kind: 'term' })
+
+// ── URL slugs (see src/lib/routes.ts). Ids stay internal; URLs carry slugs. ──
+
+/** URL segment of a subject, set or glossary (its `slug`, else its id). */
+export const slugOf = (x: { id: string; slug?: string }) => x.slug ?? x.id
+
+export const getSubjectBySlug = (slug: string) => subjects.find((s) => slugOf(s) === slug)
+
+/** A set or glossary of one subject, found by its URL slug. */
+export type SubjectItem = { kind: 'set'; set: TestSet } | { kind: 'glossary'; glossary: Glossary }
+
+export function findSubjectItem(subject: Subject, slug: string): SubjectItem | undefined {
+  const set = sets.find((s) => s.subjectId === subject.id && slugOf(s) === slug)
+  if (set) return { kind: 'set', set }
+  const glossary = glossaries.find((g) => g.subjectId === subject.id && slugOf(g) === slug)
+  return glossary ? { kind: 'glossary', glossary } : undefined
+}

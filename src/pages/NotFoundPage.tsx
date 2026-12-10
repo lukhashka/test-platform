@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
+import { routes } from '../lib/routes'
 
 /** Friendly "not found" card, also used for unknown set / glossary ids. */
 export function MissingContent({ title, text }: { title: string; text: string }) {
@@ -10,10 +11,10 @@ export function MissingContent({ title, text }: { title: string; text: string })
         title={title}
         action={
           <>
-            <Link to="/library" className="btn btn-primary">
+            <Link to={routes.library()} className="btn btn-primary">
               До тестів
             </Link>
-            <Link to="/" className="btn btn-ghost">
+            <Link to={routes.home()} className="btn btn-ghost">
               На головну
             </Link>
           </>

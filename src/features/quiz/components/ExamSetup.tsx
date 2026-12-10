@@ -1,88 +1,58 @@
-import { useState } from 'react'
-import type { TestSet } from '../../../types'
-import { useSettings } from '../../../lib/store'
+import type { ReactNode } from 'react'
+import type { SourceFilter } from '../engine'
 import { plural } from '../format'
-import { Segmented } from './Segmented'
-import { SetupField } from './Setup'
+import type { SessionConfig } from '../session'
+import { SessionSetup } from './SessionSetup'
 import '../quiz.css'
 
 interface Props {
-  set: TestSet
-  onStart: (count: number, minutes: number) => void // count 0 = all
+  title: string
+  config: SessionConfig
+  onChange: (config: SessionConfig) => void
+  available: number
+  sourceCounts?: Partial<Record<SourceFilter, number>>
+  hasNumbers: boolean
+  onStart: () => void
+  top?: ReactNode
+  blocked?: string
+  chip?: string
 }
 
-const MINUTE_STEP = 5
-const MIN_MINUTES = 5
-const MAX_MINUTES = 180
-
-/** Exam start screen: how many questions, how long, the rules. */
-export function ExamSetup({ set, onStart }: Props) {
-  const settings = useSettings()
-  const total = set.questions.length
-  const countOptions = [
-    ...[10, 20].filter((n) => n < total).map((n) => ({ value: n, label: String(n) })),
-    { value: 0, label: `Усі (${total})` },
-  ]
-  const [count, setCount] = useState(() =>
-    countOptions.some((o) => o.value === settings.examQuestionCount) ? settings.examQuestionCount : 0,
+/** Exam start screen: the shared start sheet plus the exam rules. */
+export function ExamSetup({ title, config: c, available, chip = 'Іспит', ...rest }: Props) {
+  const questions = c.count > 0 && c.count < available ? c.count : available
+  const oneWay = !c.allowBack || c.questionSec > 0
+  const rules = (
+    <ul className="qz-rules">
+      <li>
+        {questions} {plural(questions, ['питання', 'питання', 'питань'])}
+        {c.minutes > 0 ? ` за ${c.minutes} хв. Коли час вийде, тест здасться сам.` : ' без обмеження часу.'}
+        {c.questionSec > 0 && ` На кожне питання — ${c.questionSec} с.`}
+      </li>
+      <li>Відповіді не перевіряються до кінця — результат і розбір побачиш після здачі.</li>
+      <li>
+        {oneWay
+          ? 'Лише вперед: повернутися до попереднього питання не можна.'
+          : 'Можна вільно переходити між питаннями й позначати сумнівні ⚑.'}
+      </li>
+      <li>
+        {c.partialCredit
+          ? 'Часткові бали: за питання — частка правильно обраних відповідей мінус помилково обрані; за відповідність — частка правильних пар.'
+          : 'Без часткових балів: бал лише за повністю правильну відповідь.'}{' '}
+        Підсумок — у балах зі 100{c.passPercent > 0 ? `, прохідний — ${c.passPercent}` : ''}.
+      </li>
+    </ul>
   )
-  const [minutes, setMinutes] = useState(settings.examMinutes)
-  const clampMinutes = (m: number) => Math.min(MAX_MINUTES, Math.max(MIN_MINUTES, m))
-  const questions = count || total
-
   return (
-    <div className="qz-page">
-      <section className="card qz-setup">
-        <span className="chip">Іспит</span>
-        <h1 className="qz-title">{set.title}</h1>
-
-        <SetupField label="Кількість питань">
-          <Segmented label="Кількість питань" options={countOptions} value={count} onChange={setCount} />
-        </SetupField>
-
-        <SetupField label="Час">
-          <div className="qz-stepper" role="group" aria-label="Тривалість у хвилинах">
-            <button
-              type="button"
-              className="btn btn-soft"
-              onClick={() => setMinutes(clampMinutes(minutes - MINUTE_STEP))}
-              disabled={minutes <= MIN_MINUTES}
-              aria-label="Менше часу"
-            >
-              −
-            </button>
-            <output className="qz-stepper-value" aria-live="polite">
-              {minutes} хв
-            </output>
-            <button
-              type="button"
-              className="btn btn-soft"
-              onClick={() => setMinutes(clampMinutes(minutes + MINUTE_STEP))}
-              disabled={minutes >= MAX_MINUTES}
-              aria-label="Більше часу"
-            >
-              +
-            </button>
-          </div>
-        </SetupField>
-
-        <ul className="qz-rules">
-          <li>
-            {questions} {plural(questions, ['питання', 'питання', 'питань'])} за {minutes} хв. Коли час вийде, тест
-            здасться сам.
-          </li>
-          <li>Відповіді не перевіряються до кінця — результат і розбір побачиш після здачі.</li>
-          <li>Можна вільно переходити між питаннями й позначати сумнівні ⚑.</li>
-          <li>
-            Часткові бали: за питання — частка правильно обраних відповідей мінус помилково обрані; за відповідність —
-            частка правильних пар. Підсумок — у балах зі 100.
-          </li>
-        </ul>
-
-        <button type="button" className="btn btn-primary btn-block" onClick={() => onStart(count, minutes)}>
-          Почати іспит
-        </button>
-      </section>
-    </div>
+    <SessionSetup
+      kind="exam"
+      chip={chip}
+      title={title}
+      config={c}
+      available={available}
+      rules={rules}
+      startLabel="Почати іспит"
+      {...rest}
+    />
   )
 }

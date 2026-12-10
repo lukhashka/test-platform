@@ -5,6 +5,7 @@ import { PasswordField } from '../components/PasswordField'
 import { LogoMark } from '../components/Logo'
 import { Avatar } from '../components/ProfileMenu'
 import { useAuth } from '../lib/auth'
+import { routes } from '../lib/routes'
 
 type View = 'signin' | 'signup' | 'reset'
 
@@ -25,7 +26,7 @@ export function LoginPage() {
             Зараз увесь прогрес зберігається на цьому пристрої — нічого не загубиться. Коли вхід запрацює, прогрес можна
             буде перенести в акаунт і бачити на всіх пристроях.
           </p>
-          <Link to="/" className="btn btn-primary btn-block">
+          <Link to={routes.home()} className="btn btn-primary btn-block">
             Продовжити навчання
           </Link>
         </div>
@@ -42,7 +43,7 @@ export function LoginPage() {
   }
 
   // Signed in from this form (sign-up may sign in right away too) — go home.
-  if (auth.status === 'signed-in' && submitted) return <Navigate to="/" replace />
+  if (auth.status === 'signed-in' && submitted) return <Navigate to={routes.home()} replace />
 
   if (auth.status === 'signed-in' && auth.user) {
     return (
@@ -55,10 +56,10 @@ export function LoginPage() {
               <span className="muted small">{auth.user.email}</span>
             </div>
           </div>
-          <Link to="/settings" className="btn btn-soft btn-block">
+          <Link to={routes.settings()} className="btn btn-soft btn-block">
             Профіль і синхронізація
           </Link>
-          <Link to="/" className="btn btn-primary btn-block">
+          <Link to={routes.home()} className="btn btn-primary btn-block">
             На головну
           </Link>
         </div>

@@ -5,7 +5,7 @@ import { readDocx } from './docx.mjs'
 import { detectKind } from './detect.mjs'
 import { parseTests } from './parse-tests.mjs'
 import { parseGlossary } from './parse-glossary.mjs'
-import { validateManifest, dateFromFileName } from './manifest.mjs'
+import { validateManifest, dateFromFileName, slugOf } from './manifest.mjs'
 import { Issues } from './util.mjs'
 
 /**
@@ -52,7 +52,7 @@ export function buildContent(manifest, readSource, opts = {}) {
 
   const subjects = []
   for (const s of manifest.subjects) {
-    const subject = { id: s.id, title: s.title, emoji: s.emoji ?? '📘', setIds: [], glossaryIds: [] }
+    const subject = { id: s.id, slug: slugOf(s), title: s.title, emoji: s.emoji ?? '📘', setIds: [], glossaryIds: [] }
     subjects.push(subject)
     for (const f of s.files) {
       const rel = `${s.id}/${f.file}`
@@ -73,13 +73,13 @@ export function buildContent(manifest, readSource, opts = {}) {
       if (parsed.kind === 'glossary') {
         entry.count = parsed.terms.length
         entry.detail = `${parsed.terms.length} terms in ${parsed.sections.length} sections`
-        const g = { id: f.id, subjectId: s.id, title: f.title, source: f.file, sections: parsed.sections, terms: parsed.terms }
+        const g = { id: f.id, slug: slugOf(f), subjectId: s.id, title: f.title, source: f.file, sections: parsed.sections, terms: parsed.terms }
         files.set(`glossary.${f.id}.json`, g)
         subject.glossaryIds.push(f.id)
       } else {
         entry.count = parsed.questions.length
         entry.detail = `${parsed.questions.length} questions (${parsed.kinds.multi} multi, ${parsed.kinds.match} match)`
-        const set = { id: f.id, subjectId: s.id, title: f.title }
+        const set = { id: f.id, slug: slugOf(f), subjectId: s.id, title: f.title }
         if (f.level !== undefined) set.level = f.level
         set.source = f.file
         const date = f.date ?? dateFromFileName(f.file)

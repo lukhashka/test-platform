@@ -1,30 +1,30 @@
 import { useDeferredValue, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { BackLink } from '../components/BackLink'
+import { Link } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
 import { Icon, type IconName } from '../components/Icon'
 import { MasteryBar } from '../components/MasteryBar'
 import { StatusChip } from '../components/StatusChip'
+import { SubjectChip } from '../components/SubjectChip'
 import { count, percent } from '../components/format'
 import { useDueCount } from '../components/hooks'
-import { getSet, getSubject } from '../content'
+import { getSubject } from '../content'
 import { cardStatus, type CardStatus } from '../lib/srs'
 import { itemAccuracy, mastery, masteryShare, newItemIds, setItemIds, wrongItemIds } from '../lib/stats'
+import { routes, useRouteSet } from '../lib/routes'
 import { useProgress } from '../lib/store'
 import type { CardState, TestSet } from '../types'
 import { questionSearchText, questionText } from './lookup'
 import { MissingContent } from './NotFoundPage'
 
 export function SetPage() {
-  const { setId = '' } = useParams()
-  const set = getSet(setId)
+  const set = useRouteSet()
   if (!set) {
     return <MissingContent title="Такого тесту не знайдено" text="Можливо, його перейменували. Оберіть тест зі списку." />
   }
   return <SetView set={set} />
 }
 
-function SetView({ set }: { set: TestSet }) {
+export function SetView({ set }: { set: TestSet }) {
   const { cards, settings } = useProgress()
   const ids = useMemo(() => setItemIds(set), [set])
   const idSet = useMemo(() => new Set(ids), [ids])
@@ -37,8 +37,8 @@ function SetView({ set }: { set: TestSet }) {
 
   return (
     <div className="pg">
-      <BackLink to="/library">{subject?.title ?? 'Усі тести'}</BackLink>
       <header className="pg-head">
+        {subject && <SubjectChip subject={subject} />}
         <h1>{set.title}</h1>
         <p>
           {count(ids.length, 'питання', 'питання', 'питань')} · вивчено {percent(masteryShare(m))}
@@ -49,29 +49,29 @@ function SetView({ set }: { set: TestSet }) {
       </div>
 
       <section className="pg-mode-grid" aria-label="Режими">
-        <ModeButton to={`/practice/${set.id}`} icon="play" title="Тренування" sub="Усі питання" primary />
+        <ModeButton to={routes.practice(set.id)} icon="play" title="Тренування" sub="Усі питання" primary />
         <ModeButton
-          to={`/practice/${set.id}?only=wrong`}
+          to={routes.practice(set.id, { only: 'wrong' })}
           icon="target"
           title="Тільки помилки"
           sub={wrong ? count(wrong, 'питання', 'питання', 'питань') : 'Помилок немає'}
           disabled={!wrong}
         />
         <ModeButton
-          to={`/practice/${set.id}?only=new`}
+          to={routes.practice(set.id, { only: 'new' })}
           icon="sparkles"
           title="Нові"
           sub={fresh ? count(fresh, 'питання', 'питання', 'питань') : 'Нових немає'}
           disabled={!fresh}
         />
         <ModeButton
-          to={`/exam/${set.id}`}
+          to={routes.exam(set.id)}
           icon="timer"
           title="Іспит"
           sub={`${settings.examMinutes} хв · ${count(examCount, 'питання', 'питання', 'питань')}`}
         />
         <ModeButton
-          to={`/review?set=${set.id}`}
+          to={routes.review(set.id)}
           icon="repeat"
           title="Повторення"
           sub={due ? `${count(due, 'картка', 'картки', 'карток')} чекають` : 'Поки нічого'}
@@ -185,7 +185,7 @@ function QuestionList({ set, cards }: { set: TestSet; cards: Record<string, Card
         <ul className="pg-list">
           {visible.map(({ q, text, status, accuracy }) => (
             <li key={q.id}>
-              <Link to={`/practice/${set.id}?ids=${q.id}`} className="pg-link">
+              <Link to={routes.practice(set.id, { ids: [q.id] })} className="pg-link">
                 <span className="pg-q-num">{q.number}</span>
                 <span className="pg-link-main">
                   <span className="pg-clamp">{text}</span>

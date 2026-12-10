@@ -30,6 +30,7 @@ import {
 import { useProgress } from '../lib/store'
 import type { Attempt, CardState } from '../types'
 import { questionById, questionIds, questionText, sourceTitle } from './lookup'
+import { routes } from '../lib/routes'
 
 const answersLabel = (n: number) => count(n, 'відповідь', 'відповіді', 'відповідей')
 
@@ -48,7 +49,7 @@ export function StatsPage() {
             emoji="📈"
             title="Тут з’явиться твій прогрес"
             action={
-              <Link to="/library" className="btn btn-primary">
+              <Link to={routes.library()} className="btn btn-primary">
                 Почати тренування
               </Link>
             }
@@ -157,7 +158,7 @@ function ExamsCard({ attempts }: { attempts: Attempt[] }) {
           emoji="⏱️"
           title="Іспитів ще не було"
           action={
-            <Link to="/library" className="btn btn-soft">
+            <Link to={routes.library()} className="btn btn-soft">
               Обрати тест
             </Link>
           }
@@ -190,11 +191,11 @@ function ExamsCard({ attempts }: { attempts: Attempt[] }) {
 
 function MasteryCard({ cards }: { cards: Record<string, CardState> }) {
   const rows: { id: string; title: string; to: string; m: Mastery }[] = [
-    ...content.sets.map((s) => ({ id: s.id, title: s.title, to: `/set/${s.id}`, m: mastery(cards, setItemIds(s)) })),
+    ...content.sets.map((s) => ({ id: s.id, title: s.title, to: routes.set(s.id), m: mastery(cards, setItemIds(s)) })),
     ...content.glossaries.map((g) => ({
       id: g.id,
       title: g.title,
-      to: `/glossary/${g.id}`,
+      to: routes.glossary(g.id),
       m: mastery(cards, glossaryItemIds(g)),
     })),
   ]
@@ -237,7 +238,7 @@ function HardestCard({ items }: { items: HardItem[] }) {
               if (!found) return null
               return (
                 <li key={h.itemId}>
-                  <Link to={`/practice/${h.setId}?ids=${h.itemId}`} className="pg-link">
+                  <Link to={routes.practice(h.setId, { ids: [h.itemId] })} className="pg-link">
                     <span className="pg-link-main">
                       <span className="pg-clamp">{questionText(found.question)}</span>
                       <span className="pg-link-meta">
@@ -255,7 +256,7 @@ function HardestCard({ items }: { items: HardItem[] }) {
           </ul>
           <div className="row">
             {[...bySet].map(([setId, ids]) => (
-              <Link key={setId} to={`/practice/${setId}?ids=${ids.join(',')}`} className="btn btn-soft">
+              <Link key={setId} to={routes.practice(setId, { ids })} className="btn btn-soft">
                 <Icon name="play" />
                 {bySet.size > 1 ? `${sourceTitle(setId)}: потренувати ${ids.length}` : 'Потренувати ці питання'}
               </Link>
@@ -289,7 +290,7 @@ function HistoryCard({ attempts }: { attempts: Attempt[] }) {
 function AttemptRow({ attempt: a }: { attempt: Attempt }) {
   return (
     <li>
-      <Link to={`/attempt/${a.id}`} className="pg-link">
+      <Link to={routes.attempt(a.id)} className="pg-link">
         <span className="pg-link-main">
           <span className="pg-link-title">
             {MODE_LABELS[a.mode]} · {sourceTitle(a.setId)}

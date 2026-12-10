@@ -1,23 +1,23 @@
 import { useDeferredValue, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { BackLink } from '../components/BackLink'
+import { Link } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
 import { Highlight } from '../components/Highlight'
 import { Icon } from '../components/Icon'
 import { MasteryBar } from '../components/MasteryBar'
 import { StatusChip } from '../components/StatusChip'
+import { SubjectChip } from '../components/SubjectChip'
 import { count, percent } from '../components/format'
 import { useDueCount } from '../components/hooks'
-import { getGlossary, getSubject } from '../content'
+import { getSubject } from '../content'
 import { cardStatus } from '../lib/srs'
 import { glossaryItemIds, mastery, masteryShare } from '../lib/stats'
+import { routes, useRouteGlossary } from '../lib/routes'
 import { useProgress } from '../lib/store'
 import type { CardState, Glossary, Term } from '../types'
 import { MissingContent } from './NotFoundPage'
 
 export function GlossaryPage() {
-  const { glossaryId = '' } = useParams()
-  const glossary = getGlossary(glossaryId)
+  const glossary = useRouteGlossary()
   if (!glossary) {
     return <MissingContent title="Такого словника не знайдено" text="Можливо, його перейменували. Оберіть зі списку." />
   }
@@ -26,7 +26,7 @@ export function GlossaryPage() {
 
 const termsLabel = (n: number) => count(n, 'термін', 'терміни', 'термінів')
 
-function GlossaryView({ glossary }: { glossary: Glossary }) {
+export function GlossaryView({ glossary }: { glossary: Glossary }) {
   const { cards } = useProgress()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
@@ -58,8 +58,8 @@ function GlossaryView({ glossary }: { glossary: Glossary }) {
 
   return (
     <div className="pg">
-      <BackLink to="/library">{subject?.title ?? 'Усі матеріали'}</BackLink>
       <header className="pg-head">
+        {subject && <SubjectChip subject={subject} />}
         <h1>{glossary.title}</h1>
         <p>
           {termsLabel(glossary.terms.length)} · {count(glossary.sections.length, 'розділ', 'розділи', 'розділів')} ·
@@ -70,14 +70,14 @@ function GlossaryView({ glossary }: { glossary: Glossary }) {
       <div className="card stack">
         <MasteryBar mastery={m} legend />
         <div className="row">
-          <Link to={`/flashcards/${glossary.id}`} className="btn btn-primary">
+          <Link to={routes.flashcards(glossary.id)} className="btn btn-primary">
             <Icon name="cards" /> Картки
           </Link>
-          <Link to={`/terms-quiz/${glossary.id}`} className="btn btn-soft">
+          <Link to={routes.termsQuiz(glossary.id)} className="btn btn-soft">
             <Icon name="target" /> Тест
           </Link>
           {due > 0 && (
-            <Link to={`/review?set=${glossary.id}`} className="btn">
+            <Link to={routes.review(glossary.id)} className="btn">
               <Icon name="repeat" /> Повторити {due}
             </Link>
           )}
@@ -131,7 +131,6 @@ interface SectionProps {
 function Section({ glossaryId, name, terms, cards, expanded, onToggle }: SectionProps) {
   const m = mastery(cards, terms.map((t) => t.id))
   const bodyId = `sec-${glossaryId}-${name}`.replace(/\s+/g, '-')
-  const param = encodeURIComponent(name)
   return (
     <section className="card pg-gsec">
       <button type="button" className="pg-gsec-head" aria-expanded={expanded} aria-controls={bodyId} onClick={onToggle}>
@@ -146,10 +145,10 @@ function Section({ glossaryId, name, terms, cards, expanded, onToggle }: Section
       {expanded && (
         <div id={bodyId} className="pg-gsec-body">
           <div className="pg-gsec-actions">
-            <Link to={`/flashcards/${glossaryId}?section=${param}`} className="btn btn-soft">
+            <Link to={routes.flashcards(glossaryId, name)} className="btn btn-soft">
               <Icon name="cards" /> Картки
             </Link>
-            <Link to={`/terms-quiz/${glossaryId}?section=${param}`} className="btn">
+            <Link to={routes.termsQuiz(glossaryId, name)} className="btn">
               <Icon name="target" /> Тест
             </Link>
           </div>

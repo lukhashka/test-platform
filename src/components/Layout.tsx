@@ -1,11 +1,14 @@
-import { useEffect, useRef } from 'react'
+import { Suspense, useEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
+import { routes } from '../lib/routes'
 import { useApplyTheme } from '../lib/theme'
 import '../styles/app.css'
+import { Breadcrumbs, useDocumentTitle, useRouteCrumbs } from './Breadcrumbs'
 import { useDueCount } from './hooks'
 import { Icon, type IconName } from './Icon'
 import { Logo } from './Logo'
+import { PageSkeleton } from './PageSkeleton'
 import { ProfileMenu } from './ProfileMenu'
 import { SyncIndicator } from './SyncIndicator'
 import { ToastHost, toast } from './Toast'
@@ -15,14 +18,16 @@ interface NavItem {
   label: string
   icon: IconName
   badge?: boolean
+  /** Also highlighted on every subject page (/<subject>/…). */
+  subjects?: boolean
 }
 
 const NAV: NavItem[] = [
-  { to: '/', label: 'Головна', icon: 'home' },
-  { to: '/library', label: 'Тести', icon: 'book' },
-  { to: '/review', label: 'Повторення', icon: 'repeat', badge: true },
-  { to: '/stats', label: 'Статистика', icon: 'chart' },
-  { to: '/settings', label: 'Профіль', icon: 'user' },
+  { to: routes.home(), label: 'Головна', icon: 'home' },
+  { to: routes.library(), label: 'Предмети', icon: 'book', subjects: true },
+  { to: routes.review(), label: 'Повторення', icon: 'repeat', badge: true },
+  { to: routes.stats(), label: 'Статистика', icon: 'chart' },
+  { to: routes.settings(), label: 'Профіль', icon: 'user' },
 ]
 
 function useScrollToTopOnNavigate() {
@@ -63,6 +68,12 @@ export function Layout() {
   useAuthNoticeToast()
   const { pathname } = useLocation()
   const due = useDueCount()
+  const crumbs = useRouteCrumbs()
+  useDocumentTitle(crumbs)
+  // Pages below a subject (set, practice, flashcards…) start their trail with "Предмети".
+  const inSubjects = crumbs[0]?.to === routes.library() && crumbs.length > 1
+  const navClass = (item: NavItem, base?: string) => ({ isActive }: { isActive: boolean }) =>
+    [base, isActive || (item.subjects && inSubjects) ? 'active' : ''].filter(Boolean).join(' ') || undefined
 
   return (
     <div className="ui-shell">
@@ -74,7 +85,7 @@ export function Layout() {
           <Logo />
           <nav className="ui-topnav" aria-label="Основна навігація">
             {NAV.slice(0, 4).map((item) => (
-              <NavLink key={item.to} to={item.to} end={item.to === '/'}>
+              <NavLink key={item.to} to={item.to} end={item.to === '/'} className={navClass(item)}>
                 {item.label}
                 {item.badge && <Badge n={due} />}
               </NavLink>
@@ -88,14 +99,17 @@ export function Layout() {
       </header>
 
       <main id="main" className="ui-main">
+        <Breadcrumbs crumbs={crumbs} />
         <div key={pathname} className="ui-route">
-          <Outlet />
+          <Suspense fallback={<PageSkeleton />}>
+            <Outlet />
+          </Suspense>
         </div>
       </main>
 
       <nav className="ui-tabbar" aria-label="Навігація">
         {NAV.map((item) => (
-          <NavLink key={item.to} to={item.to} end={item.to === '/'} className="ui-tab">
+          <NavLink key={item.to} to={item.to} end={item.to === '/'} className={navClass(item, 'ui-tab')}>
             <span className="ui-tab-pill">
               <Icon name={item.icon} size={22} />
               {item.badge && <Badge n={due} />}
