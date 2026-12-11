@@ -1,10 +1,14 @@
 // Minimal, dependency-free reader for WordprocessingML (word/document.xml).
 //
 // parseDocument(xml) turns document.xml into a flat list of body blocks:
-//   { type: 'p',   index, text, runs, numbered, numId, ilvl, style }
+//   { type: 'p',   index, text, runs, numbered, numId, ilvl, style, styleName }
 //   { type: 'tbl', index, rows: [ { cells: [ { paragraphs: Paragraph[], text } ] } ] }
-// where every run is { text, bold, italic, underline, color } with formatting
-// already resolved (w:val="0"/"false"/"none" turn a property off).
+// where every run is { text, bold, italic, underline, color, charStyle, border, fill }
+// with formatting already resolved (w:val="0"/"false"/"none" turn a property off).
+// style is the paragraph's styleId (differs between files, e.g. "a0"); styleName
+// and charStyle are the human style names from styles.xml (w:name), which are stable.
+// border / fill are the run's effective w:bdr val and w:shd fill (direct formatting
+// over its character style), used by the styled template to find gap runs.
 //
 // Only what the importers need is modelled. Everything here is pure: it takes
 // strings and returns plain objects, so it is easy to unit-test.
@@ -101,6 +105,16 @@ function color(rPr) {
   return v && v !== 'AUTO' ? v : null
 }
 
+/** Run box: w:bdr val ("single", "none", …) and w:shd fill ("FFFFCC", "AUTO"); undefined = not set. */
+function readBox(rPr) {
+  const bdr = rPr && child(rPr, 'w:bdr')
+  const shd = rPr && child(rPr, 'w:shd')
+  return {
+    border: bdr ? bdr.attrs['w:val'] || undefined : undefined,
+    fill: shd ? (shd.attrs['w:fill'] || '').toUpperCase() || undefined : undefined,
+  }
+}
+
 function readRPr(rPr) {
   return {
     bold: toggle(rPr, 'w:b'),
@@ -121,36 +135,45 @@ function mergeFmt(...layers) {
 }
 
 /**
- * styles.xml → { para: Map(styleId → fmt), char: Map(styleId → fmt) } with
+ * styles.xml → { para: Map(styleId → fmt), char: Map(styleId → fmt),
+ * names: Map(styleId → w:name), charBox: Map(styleId → { border, fill }) } with
  * basedOn chains resolved. Optional: documents without custom styles work fine.
  */
 export function parseStyles(stylesXml) {
   const para = new Map()
   const char = new Map()
-  if (!stylesXml) return { para, char }
+  const names = new Map()
+  const charBox = new Map()
+  if (!stylesXml) return { para, char, names, charBox }
   const root = parseXml(stylesXml)
   const stylesEl = child(root, 'w:styles')
-  if (!stylesEl) return { para, char }
+  if (!stylesEl) return { para, char, names, charBox }
   const raw = new Map()
   for (const s of children(stylesEl, 'w:style')) {
     const id = s.attrs['w:styleId']
     const basedOn = child(s, 'w:basedOn')?.attrs['w:val']
-    raw.set(id, { type: s.attrs['w:type'], basedOn, fmt: readRPr(child(s, 'w:rPr')) })
+    const rPr = child(s, 'w:rPr')
+    raw.set(id, { type: s.attrs['w:type'], basedOn, fmt: readRPr(rPr), box: readBox(rPr) })
+    const name = child(s, 'w:name')?.attrs['w:val']
+    if (name) names.set(id, name)
   }
-  const resolve = (id, seen = new Set()) => {
+  const resolve = (id, key, seen = new Set()) => {
     const s = raw.get(id)
     if (!s || seen.has(id)) return {}
     seen.add(id)
-    const base = s.basedOn ? resolve(s.basedOn, seen) : {}
+    const base = s.basedOn ? resolve(s.basedOn, key, seen) : {}
     const out = { ...base }
-    for (const [k, v] of Object.entries(s.fmt)) if (v !== undefined) out[k] = v
+    for (const [k, v] of Object.entries(s[key])) if (v !== undefined) out[k] = v
     return out
   }
   for (const [id, s] of raw) {
-    if (s.type === 'paragraph') para.set(id, resolve(id))
-    else if (s.type === 'character') char.set(id, resolve(id))
+    if (s.type === 'paragraph') para.set(id, resolve(id, 'fmt'))
+    else if (s.type === 'character') {
+      char.set(id, resolve(id, 'fmt'))
+      charBox.set(id, resolve(id, 'box'))
+    }
   }
-  return { para, char }
+  return { para, char, names, charBox }
 }
 
 // ───────────────────────── runs & paragraphs ─────────────────────────
@@ -219,12 +242,21 @@ function readParagraph(p, styles, index) {
     const rPr = child(r, 'w:rPr')
     const rStyle = rPr && child(rPr, 'w:rStyle')?.attrs['w:val']
     const fmt = mergeFmt(paraFmt, rStyle ? styles.char.get(rStyle) : undefined, readRPr(rPr))
-    runs.push({ text, ...fmt })
+    const styleBox = (rStyle && styles.charBox.get(rStyle)) || {}
+    const box = readBox(rPr)
+    runs.push({
+      text,
+      ...fmt,
+      charStyle: (rStyle && styles.names.get(rStyle)) ?? null,
+      border: box.border ?? styleBox.border ?? null,
+      fill: box.fill ?? styleBox.fill ?? null,
+    })
   }
   return {
     type: 'p',
     index,
     style: style ?? null,
+    styleName: (style && styles.names.get(style)) ?? null,
     // numId "0" means "numbering removed"
     numbered: Boolean(numId && numId !== '0'),
     numId: numId ?? null,

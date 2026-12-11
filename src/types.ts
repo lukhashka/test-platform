@@ -31,7 +31,21 @@ export interface MatchQuestion {
   distractors: string[]
 }
 
-export type Question = MultiQuestion | MatchQuestion
+/**
+ * Fill in the blank: "Стаття ___ Міжнародного пакту …".
+ * The sentence is `before` + gap + `after`; the learner types the missing text.
+ */
+export interface GapQuestion {
+  id: string
+  kind: 'gap'
+  number: number
+  prompt: string // instruction, e.g. "Вставте пропущене слово"
+  before: string // sentence text before the gap (may be "")
+  after: string // sentence text after the gap (may be "")
+  answers: string[] // accepted answers; answers[0] is the canonical one shown as "правильно"
+}
+
+export type Question = MultiQuestion | MatchQuestion | GapQuestion
 
 export interface TestSet {
   id: string // stable internal id, e.g. "hp-level-2" (progress is keyed by it)

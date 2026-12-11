@@ -59,6 +59,9 @@ function printQuestions(questions) {
     if (q.kind === 'multi') {
       console.log(`\n  Q${q.number} [обери ${q.expectedCount}] ${q.prompt}   (${q.id})`)
       for (const c of q.choices) console.log(`     ${c.correct ? '✓' : '✗'} ${c.id}) ${c.text}`)
+    } else if (q.kind === 'gap') {
+      console.log(`\n  Q${q.number} [пропуск] ${q.prompt}   (${q.id})`)
+      console.log(`     ${q.before}⟦${q.answers.join(' | ')}⟧${q.after}`)
     } else {
       console.log(`\n  Q${q.number} [${q.ordered ? 'послідовність' : 'відповідність'}] ${q.prompt}   (${q.id})`)
       for (const p of q.pairs) console.log(`     ${p.id}. ${p.left}  →  ${p.right}`)

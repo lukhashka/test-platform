@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
-import type { AnswerLog, MatchQuestion, MultiQuestion, Term } from '../../../types'
-import { decodeMatch, gradeMatch, gradeMulti, rightOptionsOf, type Grade } from '../engine'
+import type { AnswerLog, GapQuestion, MatchQuestion, MultiQuestion, Term } from '../../../types'
+import { decodeGap, decodeMatch, gapSentence, gradeGap, gradeMatch, gradeMulti, rightOptionsOf, type Grade } from '../engine'
 import { findItem } from '../lookup'
 import { Feedback } from './Feedback'
+import { GapQuestionView } from './GapQuestionView'
 import { MatchQuestionView } from './MatchQuestionView'
 import { MultiQuestionView } from './MultiQuestionView'
 import { StarButton } from './StarButton'
@@ -46,11 +47,15 @@ export function AttemptItem({ log, position }: Props) {
     )
   }
   if (found.kind === 'term') return <TermItem log={log} position={position} term={found.term} pool={found.glossary.terms} setId={found.glossary.id} />
-  return found.question.kind === 'multi' ? (
-    <MultiItem log={log} position={position} question={found.question} setId={found.set.id} />
-  ) : (
-    <MatchItem log={log} position={position} question={found.question} setId={found.set.id} />
-  )
+  const q = found.question
+  switch (q.kind) {
+    case 'multi':
+      return <MultiItem log={log} position={position} question={q} setId={found.set.id} />
+    case 'match':
+      return <MatchItem log={log} position={position} question={q} setId={found.set.id} />
+    case 'gap':
+      return <GapItem log={log} position={position} question={q} setId={found.set.id} />
+  }
 }
 
 interface FrameProps {
@@ -107,6 +112,17 @@ function MatchItem({ log, position, question, setId }: { log: AnswerLog; positio
     <Frame log={log} setId={setId} label={`№${question.number || position}`} title={question.prompt} grade={grade}>
       {!isUnanswered(log) && <Feedback grade={grade} kind="match" />}
       <MatchQuestionView question={question} rightOptions={rightOptionsOf(question)} links={links} revealed />
+    </Frame>
+  )
+}
+
+function GapItem({ log, position, question, setId }: { log: AnswerLog; position: number; question: GapQuestion; setId: string }) {
+  const text = decodeGap(log.picked)
+  const grade = gradeGap(question, text)
+  return (
+    <Frame log={log} setId={setId} label={`№${question.number || position}`} title={gapSentence(question)} grade={grade}>
+      {!isUnanswered(log) && <Feedback grade={grade} kind="gap" />}
+      <GapQuestionView question={question} text={text} revealed />
     </Frame>
   )
 }

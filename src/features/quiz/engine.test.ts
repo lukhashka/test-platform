@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { CardState, ContentIndex, MatchQuestion, MultiQuestion, Term, TestSet } from '../../types'
+import type { CardState, ContentIndex, GapQuestion, MatchQuestion, MultiQuestion, Term, TestSet } from '../../types'
 import {
   buildAttempt,
   checkTry,
@@ -10,8 +10,17 @@ import {
   timeoutLog,
   toQueue,
   buildReviewQueue,
+  decodeGap,
   decodeMatch,
+  editDistance,
+  emptyAnswer,
   encodePicked,
+  gapSentence,
+  grade,
+  gradeGap,
+  isAnswered,
+  isNumericGap,
+  normalizeGap,
   gradeMatch,
   gradeMulti,
   highlightParts,
@@ -491,5 +500,114 @@ describe('buildQuestionItems', () => {
   it('trims to count; explicit ids are never trimmed', () => {
     expect(buildQuestionItems([set], cards, { ...base, count: 2 })).toHaveLength(2)
     expect(ids(buildQuestionItems([set], cards, { ...base, count: 1 }, ['d', 'a']))).toEqual(['d', 'a'])
+  })
+})
+
+// ── Gap (fill in the blank) ──────────────────────────────────
+
+const gap = (answers: string[], extra: Partial<GapQuestion> = {}): GapQuestion => ({
+  id: 'q_g',
+  kind: 'gap',
+  number: 7,
+  prompt: 'Вставте пропущене слово',
+  before: 'Загальна згода у спірних питаннях — це',
+  after: '.',
+  answers,
+  ...extra,
+})
+const article = gap(['26'], {
+  prompt: 'Вставте пропущений номер статті',
+  before: 'Стаття',
+  after: 'Міжнародного пакту про громадянські та політичні права',
+})
+
+describe('gap', () => {
+  it('session item, empty answer, answered only when not blank', () => {
+    const item = prepareQuestion(article, 's1', { shuffleChoices: true, rng: seededRng(1) })
+    expect(item).toEqual({ type: 'gap', setId: 's1', question: article })
+    expect(emptyAnswer(item)).toEqual({ type: 'gap', text: '' })
+    expect(isAnswered({ type: 'gap', text: '   ' })).toBe(false)
+    expect(isAnswered({ type: 'gap', text: ' 26 ' })).toBe(true)
+    expect(selectOption(item, emptyAnswer(item), 0)).toBeNull()
+  })
+
+  it('normalises case, apostrophes, dashes, quotes and spaces', () => {
+    expect(normalizeGap('  «Консенсус». ')).toBe('консенсус')
+    expect(normalizeGap("З’явиться")).toBe('зявиться')
+    expect(normalizeGap('зʼявиться')).toBe(normalizeGap("з'явиться"))
+    expect(normalizeGap('Північно – Атлантичний')).toBe('північно-атлантичний')
+    expect(normalizeGap('Венеціанська    комісія')).toBe('венеціанська комісія')
+    expect(normalizeGap('OБСЄ')).toBe(normalizeGap('ОБСЄ')) // Latin O typed by mistake
+  })
+
+  it('accepts exact answers after normalisation, returns the matched answer', () => {
+    const q = gap(['консенсус'])
+    expect(gradeGap(q, 'Консенсус')).toMatchObject({ correct: true, score: 1, expected: 'консенсус' })
+    expect(gradeGap(q, '"консенсус."').correct).toBe(true)
+    expect(gradeGap(q, 'консенсус').typo).toBeUndefined()
+    expect(gradeGap(gap(["з'явиться"]), 'з’явиться').correct).toBe(true)
+    expect(gradeGap(gap(["з'явиться"]), 'зявиться').correct).toBe(true)
+    expect(gradeGap(gap(['ОБСЄ']), 'обсє').correct).toBe(true)
+    const alt = gap(['Європейський суд', 'ЄСПЛ'])
+    expect(gradeGap(alt, 'єспл')).toMatchObject({ correct: true, expected: 'ЄСПЛ' })
+  })
+
+  it('numeric answers compare digits only and never allow typos', () => {
+    expect(isNumericGap(article)).toBe(true)
+    expect(isNumericGap(gap(['консенсус']))).toBe(false)
+    for (const t of ['26', 'ст. 26', '26-й', 'статтею 26', 'Стаття 26.', '026']) {
+      expect(gradeGap(article, t).correct, t).toBe(true)
+    }
+    for (const t of ['126', '25', '62', '2 6', '26 і 27', 'двадцять шість', '']) {
+      expect(gradeGap(article, t).correct, t).toBe(false)
+    }
+    expect(gradeGap(gap(['8']), '9').correct).toBe(false)
+    expect(gradeGap(article, '126')).toMatchObject({ correct: false, score: 0, expected: '26' })
+  })
+
+  it('tolerates small typos by length, flagged as typo', () => {
+    expect(editDistance('консенсус', 'конеснсус')).toBe(1) // transposition
+    expect(editDistance('abc', 'abc')).toBe(0)
+    expect(gradeGap(gap(['консенсус']), 'конценсус')).toMatchObject({ correct: true, score: 1, typo: true, expected: 'консенсус' })
+    expect(gradeGap(gap(['консенсус']), 'конеснсус').typo).toBe(true)
+    expect(gradeGap(gap(['консенсус']), 'кансенсас').correct).toBe(false) // 2 edits, length 9
+    expect(gradeGap(gap(['Венеціанська комісія']), 'венеціанська комісия')).toMatchObject({ correct: true, typo: true })
+    expect(gradeGap(gap(['Венеціанська комісія']), 'венецианська комісия').correct).toBe(true) // 2 edits, length ≥10
+    expect(gradeGap(gap(['Венеціанська комісія']), 'вінецианська комісия').correct).toBe(false) // 3 edits
+    expect(gradeGap(gap(['ОБСЄ']), 'ОБСС').correct).toBe(false) // short: exact only
+    expect(gradeGap(gap(['Безпеки']), 'безпека')).toMatchObject({ correct: true, typo: true })
+    expect(gradeGap(gap(['Безпеки']), 'Безпеки').typo).toBeUndefined()
+  })
+
+  it('an exact alternative wins over a typo of the canonical answer', () => {
+    const q = gap(['Європейський суд', 'Європейський суд з прав людини'])
+    expect(gradeGap(q, 'європейський суд з прав людини')).toMatchObject({ correct: true, expected: 'Європейський суд з прав людини' })
+    expect(gradeGap(q, 'європейський суд з прав людини').typo).toBeUndefined()
+  })
+
+  it('encodes the trimmed text and decodes it back for results', () => {
+    const item = prepareQuestion(article, 's1', { shuffleChoices: false })
+    expect(encodePicked({ type: 'gap', text: '  ст. 26 ' })).toEqual(['ст. 26'])
+    expect(encodePicked({ type: 'gap', text: '  ' })).toEqual([])
+    const log = toAnswerLog(item, { type: 'gap', text: 'ст. 26' }, 5, 100, false)
+    expect(log).toMatchObject({ itemId: 'q_g', correct: true, score: 1, picked: ['ст. 26'] })
+    expect(decodeGap(log.picked)).toBe('ст. 26')
+    expect(decodeGap([])).toBe('')
+    expect(grade(item, { type: 'gap', text: decodeGap(log.picked) }).correct).toBe(true)
+  })
+
+  it('retry mode keeps the first try', () => {
+    const item = prepareQuestion(gap(['консенсус']), 's1', { shuffleChoices: false })
+    const opts = { onWrong: 'retry' as const, retries: 3, partialCredit: true, at: 1 }
+    const first = checkTry(item, { type: 'gap', text: 'компроміс' }, null, opts)
+    expect(first.done).toBe(false)
+    const second = checkTry(item, { type: 'gap', text: 'консенсус' }, first.log, opts)
+    expect(second).toMatchObject({ done: true, first: false, log: { correct: false, picked: ['компроміс'], tries: 2 } })
+  })
+
+  it('renders the sentence for lists and titles', () => {
+    expect(gapSentence(gap(['консенсус']))).toBe('Загальна згода у спірних питаннях — це ___.')
+    expect(gapSentence(article)).toBe('Стаття ___ Міжнародного пакту про громадянські та політичні права')
+    expect(gapSentence(gap(['x'], { before: '', after: 'є принципом' }), 'X')).toBe('X є принципом')
   })
 })

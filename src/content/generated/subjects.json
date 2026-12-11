@@ -11,5 +11,16 @@
     "glossaryIds": [
       "hp-terms"
     ]
+  },
+  {
+    "id": "mzpl",
+    "slug": "mzpl",
+    "title": "Міжнародний захист прав людини",
+    "emoji": "🌍",
+    "setIds": [
+      "mzpl-level-2",
+      "mzpl-level-3"
+    ],
+    "glossaryIds": []
   }
 ]

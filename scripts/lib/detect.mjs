@@ -2,6 +2,7 @@
 
 import { parseDocument, cleanText } from './docx.mjs'
 import { isOption } from './parse-tests.mjs'
+import { usesStyledTemplate, countStyledStems } from './parse-styled.mjs'
 
 export const KINDS = ['multi', 'match', 'tests', 'glossary']
 
@@ -11,6 +12,10 @@ export const KINDS = ['multi', 'match', 'tests', 'glossary']
  */
 export function detectKind(documentXml, opts = {}) {
   const blocks = parseDocument(documentXml, opts)
+  if (usesStyledTemplate(blocks)) {
+    const n = countStyledStems(blocks)
+    return { kind: 'tests', reason: `${n} question paragraphs in the styled template (ПитЗВибором / ПитПропущСлово / ПитНаВідповідність)`, stats: { tables: 0, options: 0, terms: 0 } }
+  }
   let tables = 0
   let options = 0
   let terms = 0

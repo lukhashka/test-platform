@@ -246,13 +246,23 @@ describe('full build from sources/manifest.json', () => {
   const exists = (rel) => fs.existsSync(path.join(ROOT, 'sources', rel))
   const result = buildContent(manifest, read, { exists })
 
-  it('succeeds and produces subjects + 2 sets + 1 glossary', () => {
+  it('succeeds and produces subjects + 4 sets + 1 glossary', () => {
     expect(result.manifestIssues.filter((i) => i.level === 'error')).toEqual([])
     expect(result.ok).toBe(true)
-    expect([...result.files.keys()].sort()).toEqual(['glossary.hp-terms.json', 'set.hp-level-2.json', 'set.hp-level-3.json', 'subjects.json'])
+    expect([...result.files.keys()].sort()).toEqual([
+      'glossary.hp-terms.json',
+      'set.hp-level-2.json',
+      'set.hp-level-3.json',
+      'set.mzpl-level-2.json',
+      'set.mzpl-level-3.json',
+      'subjects.json',
+    ])
     expect(result.files.get('subjects.json')).toEqual([
       { id: 'hospodarske-pravo', slug: 'hospodarske-pravo', title: 'Господарське право', emoji: '⚖️', setIds: ['hp-level-2', 'hp-level-3'], glossaryIds: ['hp-terms'] },
+      { id: 'mzpl', slug: 'mzpl', title: 'Міжнародний захист прав людини', emoji: '🌍', setIds: ['mzpl-level-2', 'mzpl-level-3'], glossaryIds: [] },
     ])
+    expect(result.files.get('set.mzpl-level-2.json')).toMatchObject({ id: 'mzpl-level-2', slug: 'testy-2-riven', subjectId: 'mzpl', level: 2 })
+    expect(result.files.get('set.mzpl-level-2.json').date).toBeUndefined()
     const s2 = result.files.get('set.hp-level-2.json')
     expect(s2).toMatchObject({ id: 'hp-level-2', slug: 'testy-2-riven', title: 'Тести · ІІ рівень', level: 2, date: '2024-11-11', source: 'tests-level-2.docx' })
     expect(result.files.get('set.hp-level-3.json')).toMatchObject({ level: 3, date: '2024-11-14' })

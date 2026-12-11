@@ -1,10 +1,11 @@
 // Turn a manifest + source files into the generated JSON content.
 // Pure apart from the injected `readSource` function, so tests can call it.
 
-import { readDocx } from './docx.mjs'
+import { readDocx, parseDocument } from './docx.mjs'
 import { detectKind } from './detect.mjs'
 import { parseTests } from './parse-tests.mjs'
 import { parseGlossary } from './parse-glossary.mjs'
+import { parseStyledTests, usesStyledTemplate } from './parse-styled.mjs'
 import { validateManifest, dateFromFileName, slugOf } from './manifest.mjs'
 import { Issues } from './util.mjs'
 
@@ -31,7 +32,13 @@ export function parseDocxBuffer(buffer, kind, opts = {}) {
     const { sections, terms } = parseGlossary(documentXml, { stylesXml, issues })
     return { kind, sections, terms, issues, detected }
   }
-  const { questions, kinds } = parseTests(documentXml, { stylesXml, issues, overrides: opts.overrides })
+  const blocks = parseDocument(documentXml, { stylesXml })
+  let questions, kinds
+  if (usesStyledTemplate(blocks)) {
+    // style-based (Moodle) template: questions are marked by paragraph style names
+    if (opts.overrides?.length) issues.error('manifest', '"overrides" are not supported for styled-template documents')
+    ;({ questions, kinds } = parseStyledTests(blocks, { issues }))
+  } else ({ questions, kinds } = parseTests(documentXml, { stylesXml, issues, overrides: opts.overrides }))
   if (kind === 'multi' && kinds.match) issues.warn('doc', `kind is "multi" but ${kinds.match} matching task(s) were found (use kind "tests" for mixed files)`)
   if (kind === 'match' && kinds.multi) issues.warn('doc', `kind is "match" but ${kinds.multi} multiple-answer question(s) were found (use kind "tests" for mixed files)`)
   return { kind, questions, kinds, issues, detected }
@@ -78,7 +85,7 @@ export function buildContent(manifest, readSource, opts = {}) {
         subject.glossaryIds.push(f.id)
       } else {
         entry.count = parsed.questions.length
-        entry.detail = `${parsed.questions.length} questions (${parsed.kinds.multi} multi, ${parsed.kinds.match} match)`
+        entry.detail = `${parsed.questions.length} questions (${parsed.kinds.multi} multi, ${parsed.kinds.match} match${parsed.kinds.gap ? `, ${parsed.kinds.gap} gap` : ''})`
         const set = { id: f.id, slug: slugOf(f), subjectId: s.id, title: f.title }
         if (f.level !== undefined) set.level = f.level
         set.source = f.file

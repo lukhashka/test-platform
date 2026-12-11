@@ -65,6 +65,7 @@
 
 .qz-question { display: flex; flex-direction: column; gap: 14px; padding: 18px; }
 .qz-prompt { font-size: 1.1rem; font-weight: 650; line-height: 1.4; margin: 0; }
+.qz-prompt.is-small { font-size: 0.92rem; font-weight: 600; color: var(--text-2); }
 .qz-hint { align-self: flex-start; margin: 0; }
 .qz-hint-line { margin: 0; }
 
@@ -243,6 +244,59 @@ button.qz-match-slot:active { transform: scale(0.99); }
 .qz-match-chevron { align-self: center; color: var(--text-3); font-size: 1.4rem; line-height: 1; }
 .qz-match-fix { font-size: 0.92rem; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--surface); border: 1.5px dashed var(--ok); }
 .qz-match-fix-label { font-weight: 700; color: var(--ok); }
+
+/* ── Gap (fill in the blank) ──────────────────────────────── */
+.qz-gap { display: flex; flex-direction: column; gap: 12px; }
+.qz-gap-sentence { margin: 0; font-size: 1.1rem; line-height: 1.9; overflow-wrap: anywhere; }
+/* inline-grid: the input and an invisible copy of its text share one cell, so the field is as wide as the text */
+.qz-gap-field { display: inline-grid; vertical-align: middle; max-width: 100%; margin: 2px 0; }
+.qz-gap-field::after,
+.qz-gap-input {
+  grid-area: 1 / 1;
+  min-width: 6ch;
+  padding: 6px 12px;
+  border: 1.5px solid transparent;
+  font: 600 max(16px, 1rem)/1.3 var(--font); /* ≥16px: iOS would zoom into a smaller field */
+}
+.qz-gap-field::after {
+  content: attr(data-value) '\00a0\00a0';
+  visibility: hidden;
+  height: 0;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.qz-gap-input {
+  width: 100%;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  border: 1.5px dashed var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+  text-align: center;
+  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+  /* keep clear of the sticky header and the sticky action bar when scrolled into view */
+  scroll-margin-top: calc(var(--qz-top) + 72px);
+  scroll-margin-bottom: calc(var(--qz-bottom) + 96px);
+}
+.qz-gap-input::placeholder { color: var(--text-3); font-weight: 500; }
+.qz-gap-input:focus { outline: none; border-style: solid; background: var(--surface); box-shadow: 0 0 0 3px var(--accent-soft); }
+.qz-gap-fill {
+  display: inline-block;
+  padding: 1px 10px;
+  margin: 2px 0;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--surface-2);
+  font-weight: 650;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.qz-gap-fill + .qz-gap-fill { margin-left: 6px; }
+.qz-gap-fill.is-ok, .qz-gap-fill.is-answer { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+.qz-gap-fill.is-bad { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
+.qz-gap-fill.is-bad s { text-decoration-thickness: 2px; }
+.qz-gap-fill.is-empty { border-style: dashed; color: var(--text-3); font-weight: 500; }
 
 /* ── Bottom sheet ─────────────────────────────────────────── */
 .qz-sheet {
@@ -476,6 +530,11 @@ button.qz-match-slot:active { transform: scale(0.99); }
   font-weight: 600;
 }
 .qz-break details[open] .qz-break-title { display: block; }
+/* phones: the title gets the whole first row, chips and ⭐ wrap below (otherwise 2 chips squeeze it to a word per line) */
+@media (max-width: 520px) {
+  .qz-break summary { flex-wrap: wrap; row-gap: 8px; }
+  .qz-break-title { flex-basis: calc(100% - 46px); }
+}
 .qz-break-body { display: flex; flex-direction: column; gap: 12px; padding: 0 14px 14px; }
 
 /* ── Empty state ──────────────────────────────────────────── */

@@ -48,7 +48,7 @@ export function ExamRun({ title, setId, exitTo, items, config, attemptConfig, ba
   const unanswered = answeredFlags.filter((a) => !a).length
   const flagged = flags.has(index)
   const isLast = index === items.length - 1
-  const { prompt, hint } = promptOf(item, config.showHintCount)
+  const { prompt, hint, small } = promptOf(item, config.showHintCount)
 
   useEffect(() => {
     window.scrollTo({ top: 0 })
@@ -156,6 +156,7 @@ export function ExamRun({ title, setId, exitTo, items, config, attemptConfig, ba
         }
         prompt={prompt}
         hint={hint}
+        promptSmall={small}
         footer={
           oneWay ? (
             isLast ? (
@@ -185,7 +186,7 @@ export function ExamRun({ title, setId, exitTo, items, config, attemptConfig, ba
           )
         }
       >
-        <ItemBody item={item} answer={answer} revealed={false} onChange={setAnswer} />
+        <ItemBody item={item} answer={answer} revealed={false} onChange={setAnswer} onSubmit={() => go(index + 1)} />
       </QuestionShell>
 
       {!oneWay && (

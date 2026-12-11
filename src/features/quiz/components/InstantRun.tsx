@@ -69,7 +69,7 @@ export function InstantRun({ items, mode, setId, title, badge, exitTo, config, a
   const item = entry.item
   const isLast = index === queue.length - 1
   const editable = phase === 'answer' || phase === 'retry'
-  const { prompt, hint } = promptOf(item, config.showHintCount)
+  const { prompt, hint, small } = promptOf(item, config.showHintCount)
   const counted = logs.filter((l) => !l.repeat)
   const correctCount = counted.filter((l) => l.correct).length
 
@@ -213,6 +213,7 @@ export function InstantRun({ items, mode, setId, title, badge, exitTo, config, a
         }
         prompt={prompt}
         hint={hint}
+        promptSmall={small}
         footer={
           <>
             {phase === 'retry' && (
@@ -260,7 +261,13 @@ export function InstantRun({ items, mode, setId, title, badge, exitTo, config, a
           </>
         }
       >
-        <ItemBody item={item} answer={answer} revealed={phase === 'revealed'} onChange={editable ? setAnswer : undefined} />
+        <ItemBody
+          item={item}
+          answer={answer}
+          revealed={phase === 'revealed'}
+          onChange={editable ? setAnswer : undefined}
+          onSubmit={editable ? check : undefined}
+        />
       </QuestionShell>
     </div>
   )

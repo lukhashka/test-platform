@@ -4,8 +4,8 @@ import '../quiz.css'
 
 /** One-line verdict: "Правильно!" or "Правильно 2 з 3 · зайвих 1". */
 function feedbackText(g: Grade, kind: SessionItem['type']): string {
-  if (g.correct) return 'Правильно!'
-  if (kind === 'term') return 'Неправильно'
+  if (g.correct) return g.typo ? `Зараховано, але правильно пишеться: ${g.expected}` : 'Правильно!'
+  if (kind === 'term' || kind === 'gap') return 'Неправильно'
   const tail = kind === 'match' ? (g.of === 1 ? ' пари' : ' пар') : '' // "з 1 пари", "з 4 пар"
   const extra = g.extra > 0 ? ` · ${g.extra} ${plural(g.extra, ['зайва', 'зайві', 'зайвих'])}` : ''
   return `Правильно ${g.hits} з ${g.of}${tail}${extra}`

@@ -4,6 +4,7 @@ import type {
   AttemptConfig,
   CardState,
   ContentIndex,
+  GapQuestion,
   MatchQuestion,
   Mode,
   MultiQuestion,
@@ -21,6 +22,7 @@ import { MASTERED_BOX, cardStatus, isDue } from '../../lib/srs'
 //   match  → one "<pairId>=<rightKey>" per answered left item, where
 //            rightKey is a pair id (that pair's right text) or "d<i>"
 //            (distractors[i]), e.g. ["p1=p2", "p2=d0"]
+//   gap    → [the typed text, trimmed]  (re-graded with gradeGap on the result page)
 //   term   → [chosen Term id]  (single choice; correct iff it is the item's id)
 //   flashcards → omitted (`correct` already says "knew it")
 // Unanswered items (exam) are logged with picked = [].
@@ -65,20 +67,31 @@ export interface RightOption {
 export type SessionItem =
   | { type: 'multi'; setId: string; question: MultiQuestion; order: string[] }
   | { type: 'match'; setId: string; question: MatchQuestion; rightOptions: RightOption[] }
+  | { type: 'gap'; setId: string; question: GapQuestion }
   | { type: 'term'; setId: string; term: Term; direction: TermDirection; options: Term[] }
 
 export const itemIdOf = (item: SessionItem) => (item.type === 'term' ? item.term.id : item.question.id)
 
-/** Stable (unshuffled) right-side options: pair rights, then distractors. */
+/**
+ * Stable (unshuffled) right-side options: pair rights, then distractors.
+ * Identical texts (e.g. two acts both "1966 р.") are shown once; grading
+ * compares text, so either pair accepts that option.
+ */
 export function rightOptionsOf(q: MatchQuestion): RightOption[] {
+  const seen = new Set<string>()
+  return allRightOptions(q).filter((o) => !seen.has(o.text) && !!seen.add(o.text))
+}
+
+function allRightOptions(q: MatchQuestion): RightOption[] {
   return [
     ...q.pairs.map((p) => ({ key: p.id, text: p.right })),
     ...q.distractors.map((text, i) => ({ key: `d${i}`, text })),
   ]
 }
 
+/** Text behind any key, including a duplicate that the option list hides (old attempts). */
 export function rightTextOf(q: MatchQuestion, key: string): string | undefined {
-  return rightOptionsOf(q).find((o) => o.key === key)?.text
+  return allRightOptions(q).find((o) => o.key === key)?.text
 }
 
 /**
@@ -93,6 +106,7 @@ export function prepareQuestion(
 ): SessionItem {
   const rng = opts.rng ?? Math.random
   if (q.kind === 'match') return { type: 'match', setId, question: q, rightOptions: shuffle(rightOptionsOf(q), rng) }
+  if (q.kind === 'gap') return { type: 'gap', setId, question: q }
   const ids = q.choices.map((c) => c.id)
   return { type: 'multi', setId, question: q, order: opts.shuffleChoices ? shuffle(ids, rng) : ids }
 }
@@ -113,17 +127,20 @@ export function prepareTerm(
 export type Answer =
   | { type: 'multi'; picked: string[] }
   | { type: 'match'; links: Record<string, string> } // pairId -> RightOption.key
+  | { type: 'gap'; text: string }
   | { type: 'term'; picked: string | null }
 
 export function emptyAnswer(item: SessionItem): Answer {
   if (item.type === 'multi') return { type: 'multi', picked: [] }
   if (item.type === 'match') return { type: 'match', links: {} }
+  if (item.type === 'gap') return { type: 'gap', text: '' }
   return { type: 'term', picked: null }
 }
 
 export function isAnswered(a: Answer): boolean {
   if (a.type === 'multi') return a.picked.length > 0
   if (a.type === 'match') return Object.keys(a.links).length > 0
+  if (a.type === 'gap') return a.text.trim() !== ''
   return a.picked !== null
 }
 
@@ -149,6 +166,10 @@ export interface Grade {
   hits: number // correctly picked choices / matched pairs
   of: number // what a perfect answer would hit
   extra: number // wrongly picked choices (multi only)
+  /** Gap only: accepted with a small spelling slip (feedback shows the right spelling). */
+  typo?: boolean
+  /** Gap only: the accepted answer that matched, else the canonical one (answers[0]). */
+  expected?: string
 }
 
 /** Fully correct iff picked set == correct set; partial = max(0, (hits − extra) / expectedCount). */
@@ -182,15 +203,100 @@ export function gradeTerm(termId: string, picked: string | null): Grade {
   return { correct, score: correct ? 1 : 0, hits: correct ? 1 : 0, of: 1, extra: 0 }
 }
 
+// ── Gap (fill in the blank) ──
+
+const APOSTROPHES = /['’ʼ`‘ʹ′]/g
+const DASHES = /[‐‑‒–—―−]/g
+const EDGE_JUNK = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu
+/** Latin letters that look like Cyrillic ones (a mixed keyboard layout must not fail an answer). */
+const HOMOGLYPHS: Record<string, string> = { a: 'а', c: 'с', e: 'е', i: 'і', o: 'о', p: 'р', x: 'х', y: 'у' }
+
+/** Canonical form for comparing typed answers: case, apostrophes, dashes, quotes, spaces. */
+export function normalizeGap(s: string): string {
+  return s
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(APOSTROPHES, '')
+    .replace(DASHES, '-')
+    .replace(/[aceiopxy]/g, (ch) => HOMOGLYPHS[ch])
+    .replace(EDGE_JUNK, '')
+    .replace(/\s*-\s*/g, '-')
+    .replace(/\s+/g, ' ')
+}
+
+const DIGITS_ONLY = /^\d+$/
+const stripZeros = (d: string) => d.replace(/^0+(?=\d)/, '')
+
+/** A numeric gap ("Стаття ___"): the canonical answer is a number. */
+export const isNumericGap = (q: GapQuestion) => DIGITS_ONLY.test(normalizeGap(q.answers[0] ?? ''))
+
+/** Damerau–Levenshtein (optimal string alignment) distance. */
+export function editDistance(a: string, b: string): number {
+  const A = [...a]
+  const B = [...b]
+  const d: number[][] = Array.from({ length: A.length + 1 }, (_, i) => [i, ...Array<number>(B.length).fill(0)])
+  for (let j = 1; j <= B.length; j++) d[0][j] = j
+  for (let i = 1; i <= A.length; i++) {
+    for (let j = 1; j <= B.length; j++) {
+      const cost = A[i - 1] === B[j - 1] ? 0 : 1
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+      if (i > 1 && j > 1 && A[i - 1] === B[j - 2] && A[i - 2] === B[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1)
+    }
+  }
+  return d[A.length][B.length]
+}
+
+/** Spelling slips allowed for an answer of this (normalised) length. */
+const typoBudget = (len: number) => (len >= 10 ? 2 : len >= 5 ? 1 : 0)
+
+/**
+ * Typed answer vs the accepted ones. Numbers compare digits only
+ * ("ст. 26", "26-й" → 26; "126" is wrong; no typo tolerance). Text
+ * compares normalised forms; a near miss (1 edit from 5 letters, 2 from
+ * 10) still counts, flagged `typo` so feedback shows the right spelling.
+ */
+export function gradeGap(q: GapQuestion, text: string): Grade {
+  const verdict = (correct: boolean, expected: string, typo = false): Grade => ({
+    correct,
+    score: correct ? 1 : 0,
+    hits: correct ? 1 : 0,
+    of: 1,
+    extra: 0,
+    expected,
+    ...(typo ? { typo } : {}),
+  })
+  const typed = normalizeGap(text)
+  const canonical = q.answers[0] ?? ''
+  if (!typed) return verdict(false, canonical)
+  const numbers = typed.match(/\d+/g) ?? []
+  let near: string | null = null
+  for (const answer of q.answers) {
+    const want = normalizeGap(answer)
+    if (!want) continue
+    if (DIGITS_ONLY.test(want)) {
+      if (numbers.length === 1 && stripZeros(numbers[0]) === stripZeros(want)) return verdict(true, answer)
+      continue
+    }
+    if (typed === want) return verdict(true, answer)
+    if (near === null && editDistance(typed, want) <= typoBudget([...want].length)) near = answer
+  }
+  return near !== null ? verdict(true, near, true) : verdict(false, canonical)
+}
+
+/** The sentence with the gap filled (default: a blank line), e.g. for lists and titles. */
+export const gapSentence = (q: GapQuestion, fill = '___') => [q.before, fill, q.after].filter(Boolean).join(' ').replace(/\s+([.,;:!?»)])/g, '$1')
+
 export function grade(item: SessionItem, answer: Answer): Grade {
   if (item.type === 'multi') return gradeMulti(item.question, answer.type === 'multi' ? answer.picked : [])
   if (item.type === 'match') return gradeMatch(item.question, answer.type === 'match' ? answer.links : {})
+  if (item.type === 'gap') return gradeGap(item.question, answer.type === 'gap' ? answer.text : '')
   return gradeTerm(item.term.id, answer.type === 'term' ? answer.picked : null)
 }
 
 export function encodePicked(answer: Answer): string[] {
   if (answer.type === 'multi') return [...answer.picked]
   if (answer.type === 'match') return Object.entries(answer.links).map(([pairId, key]) => `${pairId}=${key}`)
+  if (answer.type === 'gap') return answer.text.trim() ? [answer.text.trim()] : []
   return answer.picked === null ? [] : [answer.picked]
 }
 
@@ -202,6 +308,9 @@ export function decodeMatch(picked: readonly string[] = []): Record<string, stri
   }
   return links
 }
+
+/** The typed text back from `picked` ('' when unanswered). */
+export const decodeGap = (picked: readonly string[] = []) => picked[0] ?? ''
 
 /** Points for a grade: partial credit, or strict all-or-nothing. */
 export const scoreOf = (g: Grade, partialCredit = true) => (partialCredit ? g.score : g.correct ? 1 : 0)

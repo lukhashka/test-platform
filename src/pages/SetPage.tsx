@@ -192,6 +192,7 @@ function QuestionList({ set, cards }: { set: TestSet; cards: Record<string, Card
                   <span className="pg-link-meta">
                     <StatusChip status={status} />
                     {q.kind === 'match' && <span>{q.ordered ? 'послідовність' : 'відповідність'}</span>}
+                    {q.kind === 'gap' && <span>впиши відповідь</span>}
                     {accuracy !== null && <span>точність {percent(accuracy)}</span>}
                   </span>
                 </span>

@@ -38,10 +38,22 @@ export function MatchQuestionView({ question, rightOptions, links, revealed, onC
     }
   }, editable && activePair === null)
 
+  /** How many items may share an option: >1 when several pairs have the same right text ("1966 р."). */
+  const capacityOf = (key: string) => {
+    const text = rightOptions.find((o) => o.key === key)?.text
+    return Math.max(1, question.pairs.filter((p) => p.right === text).length)
+  }
+  /** Other items holding `key` (in pair order), excluding `pairId`. */
+  const holdersOf = (key: string, pairId: string) =>
+    question.pairs.map((p) => p.id).filter((p) => p !== pairId && links[p] === key)
+
   function choose(pairId: string, key: string | null) {
     if (!onChange) return
+    // Free the option only when it is already used as many times as it may be.
+    const holders = key === null ? [] : holdersOf(key, pairId)
+    const evict = new Set(holders.slice(0, Math.max(0, holders.length - capacityOf(key ?? '') + 1)))
     const next: Record<string, string> = {}
-    for (const [p, k] of Object.entries(links)) if (k !== key && p !== pairId) next[p] = k
+    for (const [p, k] of Object.entries(links)) if (p !== pairId && !evict.has(p)) next[p] = k
     if (key !== null) next[pairId] = key
     onChange(next)
     setActivePair(null)
@@ -132,7 +144,9 @@ export function MatchQuestionView({ question, rightOptions, links, revealed, onC
           <div className="qz-opts" role="radiogroup" aria-label="Визначення">
             {active &&
               rightOptions.map((o, i) => {
-                const usedBy = Object.keys(links).find((p) => links[p] === o.key && p !== active.id)
+                const holders = holdersOf(o.key, active.id)
+                // Still free while fewer items hold it than may share it.
+                const usedBy = holders.length >= capacityOf(o.key) ? holders[0] : undefined
                 const checked = links[active.id] === o.key
                 return (
                   <Option

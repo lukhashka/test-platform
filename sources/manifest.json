@@ -43,6 +43,30 @@
           "expect": 91
         }
       ]
+    },
+    {
+      "id": "mzpl",
+      "slug": "mzpl",
+      "title": "Міжнародний захист прав людини",
+      "emoji": "🌍",
+      "files": [
+        {
+          "file": "tests-level-2.docx",
+          "id": "mzpl-level-2",
+          "slug": "testy-2-riven",
+          "title": "Тести · ІІ рівень",
+          "level": 2,
+          "expect": 30
+        },
+        {
+          "file": "tests-level-3.docx",
+          "id": "mzpl-level-3",
+          "slug": "testy-3-riven",
+          "title": "Тести · ІІІ рівень",
+          "level": 3,
+          "expect": 15
+        }
+      ]
     }
   ]
 }

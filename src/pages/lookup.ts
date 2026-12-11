@@ -1,15 +1,22 @@
 import { content, getGlossary, getSet } from '../content'
 import type { Question, TestSet } from '../types'
+import { gapSentence } from '../features/quiz/engine'
 
-/** One-line text of a question for lists (matching tasks show their left items). */
+/** One-line text of a question for lists (matching tasks show their left items, gaps their sentence). */
 export function questionText(q: Question): string {
   if (q.kind === 'multi') return q.prompt
+  if (q.kind === 'gap') return gapSentence(q)
   return `${q.prompt} ${q.pairs.map((p) => p.left).join(' · ')}`
 }
 
-/** Everything searchable in a question: prompt, options, pairs. */
+/** Everything searchable in a question: prompt, options, pairs, gap sentence and answers. */
 export function questionSearchText(q: Question): string {
-  const parts = q.kind === 'multi' ? q.choices.map((c) => c.text) : q.pairs.flatMap((p) => [p.left, p.right])
+  const parts =
+    q.kind === 'multi'
+      ? q.choices.map((c) => c.text)
+      : q.kind === 'gap'
+        ? [q.before, q.after, ...q.answers]
+        : q.pairs.flatMap((p) => [p.left, p.right])
   return [q.prompt, ...parts].join(' ').toLowerCase()
 }
 

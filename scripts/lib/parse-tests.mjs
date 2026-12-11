@@ -38,9 +38,13 @@ export const HINT_RE =
 export function parseHint(text) {
   const m = HINT_RE.exec(text)
   if (!m) return null
-  const w = m[1].toLowerCase().replace(/['’ʼ‘`]/g, "'")
-  const count = /^\d+$/.test(w) ? Number(w) : (NUMBER_WORDS[w] ?? null)
-  return { count, word: m[1], match: m[0], index: m.index }
+  return { count: countOfWord(m[1]), word: m[1], match: m[0], index: m.index }
+}
+
+/** "три" → 3, "п’ять" → 5, "2" → 2; null for an unknown word. */
+export function countOfWord(word) {
+  const w = word.toLowerCase().replace(/['’ʼ‘`]/g, "'")
+  return /^\d+$/.test(w) ? Number(w) : (NUMBER_WORDS[w] ?? null)
 }
 
 /** Remove the hint and tidy what is left: "... є (дві правильні відповіді):" → "... є". */
@@ -97,7 +101,7 @@ function isQuestionStart(p) {
 }
 
 /** Strip a trailing "." from an option unless it ends an abbreviation ("1980 р."). */
-function tidyChoice(s) {
+export function tidyChoice(s) {
   let t = cleanText(s).replace(/[;,]+$/u, '')
   const m = /(\S+)\.$/u.exec(t)
   if (m && m[1].replace(/[^\p{L}]/gu, '').length > 3) t = t.slice(0, -1)
@@ -107,7 +111,7 @@ function tidyChoice(s) {
 // ───────────────────────── match tables ─────────────────────────
 
 /** "економічна конкуренція – це " → "економічна конкуренція"; "… розрізняють:" → "… розрізняють" */
-function tidyLeft(s) {
+export function tidyLeft(s) {
   return cleanText(s)
     .replace(/\s*[–—-]\s*це\s*$/u, '')
     .replace(/\s+це\s*$/u, '')
