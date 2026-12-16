@@ -3,6 +3,7 @@
 import { parseDocument, cleanText } from './docx.mjs'
 import { isOption } from './parse-tests.mjs'
 import { usesStyledTemplate, countStyledStems } from './parse-styled.mjs'
+import { usesBoldKey } from './parse-bold.mjs'
 
 export const KINDS = ['multi', 'match', 'tests', 'glossary']
 
@@ -15,6 +16,9 @@ export function detectKind(documentXml, opts = {}) {
   if (usesStyledTemplate(blocks)) {
     const n = countStyledStems(blocks)
     return { kind: 'tests', reason: `${n} question paragraphs in the styled template (ПитЗВибором / ПитПропущСлово / ПитНаВідповідність)`, stats: { tables: 0, options: 0, terms: 0 } }
+  }
+  if (usesBoldKey(blocks)) {
+    return { kind: 'multi', reason: 'questions ending with "?" followed by options, the correct ones in bold', stats: { tables: 0, options: 0, terms: 0 } }
   }
   let tables = 0
   let options = 0

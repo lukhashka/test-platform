@@ -22,5 +22,15 @@
       "mzpl-level-3"
     ],
     "glossaryIds": []
+  },
+  {
+    "id": "tsyfrovizatsiia",
+    "slug": "tsyfrovizatsiia",
+    "title": "Цифровізація юридичної діяльності",
+    "emoji": "💻",
+    "setIds": [
+      "tsyfr-level-1"
+    ],
+    "glossaryIds": []
   }
 ]

@@ -246,7 +246,7 @@ describe('full build from sources/manifest.json', () => {
   const exists = (rel) => fs.existsSync(path.join(ROOT, 'sources', rel))
   const result = buildContent(manifest, read, { exists })
 
-  it('succeeds and produces subjects + 4 sets + 1 glossary', () => {
+  it('succeeds and produces subjects + 5 sets + 1 glossary', () => {
     expect(result.manifestIssues.filter((i) => i.level === 'error')).toEqual([])
     expect(result.ok).toBe(true)
     expect([...result.files.keys()].sort()).toEqual([
@@ -255,12 +255,15 @@ describe('full build from sources/manifest.json', () => {
       'set.hp-level-3.json',
       'set.mzpl-level-2.json',
       'set.mzpl-level-3.json',
+      'set.tsyfr-level-1.json',
       'subjects.json',
     ])
     expect(result.files.get('subjects.json')).toEqual([
       { id: 'hospodarske-pravo', slug: 'hospodarske-pravo', title: 'Господарське право', emoji: '⚖️', setIds: ['hp-level-2', 'hp-level-3'], glossaryIds: ['hp-terms'] },
       { id: 'mzpl', slug: 'mzpl', title: 'Міжнародний захист прав людини', emoji: '🌍', setIds: ['mzpl-level-2', 'mzpl-level-3'], glossaryIds: [] },
+      { id: 'tsyfrovizatsiia', slug: 'tsyfrovizatsiia', title: 'Цифровізація юридичної діяльності', emoji: '💻', setIds: ['tsyfr-level-1'], glossaryIds: [] },
     ])
+    expect(result.files.get('set.tsyfr-level-1.json').questions).toHaveLength(60)
     expect(result.files.get('set.mzpl-level-2.json')).toMatchObject({ id: 'mzpl-level-2', slug: 'testy-2-riven', subjectId: 'mzpl', level: 2 })
     expect(result.files.get('set.mzpl-level-2.json').date).toBeUndefined()
     const s2 = result.files.get('set.hp-level-2.json')

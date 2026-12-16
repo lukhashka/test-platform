@@ -6,6 +6,7 @@ import { detectKind } from './detect.mjs'
 import { parseTests } from './parse-tests.mjs'
 import { parseGlossary } from './parse-glossary.mjs'
 import { parseStyledTests, usesStyledTemplate } from './parse-styled.mjs'
+import { parseBoldTests, usesBoldKey } from './parse-bold.mjs'
 import { validateManifest, dateFromFileName, slugOf } from './manifest.mjs'
 import { Issues } from './util.mjs'
 
@@ -38,6 +39,10 @@ export function parseDocxBuffer(buffer, kind, opts = {}) {
     // style-based (Moodle) template: questions are marked by paragraph style names
     if (opts.overrides?.length) issues.error('manifest', '"overrides" are not supported for styled-template documents')
     ;({ questions, kinds } = parseStyledTests(blocks, { issues }))
+  } else if (usesBoldKey(blocks)) {
+    // bold-key documents: the correct option is set in bold
+    if (opts.overrides?.length) issues.error('manifest', '"overrides" are not supported for bold-key documents')
+    ;({ questions, kinds } = parseBoldTests(blocks, { issues }))
   } else ({ questions, kinds } = parseTests(documentXml, { stylesXml, issues, overrides: opts.overrides }))
   if (kind === 'multi' && kinds.match) issues.warn('doc', `kind is "multi" but ${kinds.match} matching task(s) were found (use kind "tests" for mixed files)`)
   if (kind === 'match' && kinds.multi) issues.warn('doc', `kind is "match" but ${kinds.multi} multiple-answer question(s) were found (use kind "tests" for mixed files)`)
