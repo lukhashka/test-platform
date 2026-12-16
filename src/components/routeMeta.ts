@@ -87,9 +87,14 @@ const itemHandle: RouteHandle = {
     if (!getSubjectBySlug(params[PARAM.subject] ?? '')) return [] // the subject crumb already says "not found"
     const item = resolveItem(params[PARAM.subject], params[PARAM.item])
     if (!item) return [{ label: NOT_FOUND }]
-    return item.kind === 'set'
-      ? [{ label: item.set.title, to: routes.set(item.set.id) }]
-      : [{ label: item.glossary.title, to: routes.glossary(item.glossary.id) }]
+    switch (item.kind) {
+      case 'set':
+        return [{ label: item.set.title, to: routes.set(item.set.id) }]
+      case 'glossary':
+        return [{ label: item.glossary.title, to: routes.glossary(item.glossary.id) }]
+      case 'guide':
+        return [{ label: item.guide.title, to: routes.guide(item.guide.id) }]
+    }
   },
 }
 

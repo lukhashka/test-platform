@@ -10,8 +10,20 @@ export interface Choice {
   correct: boolean
 }
 
+/** Optional extras any question may carry (see QuestionExtras users in the quiz UI). */
+export interface QuestionExtras {
+  /** Why the answer is right; shown after answering. */
+  explanation?: string
+  /** For answers drafted without the lecturer's key: how sure the draft is. */
+  confidence?: 'high' | 'medium' | 'low'
+  /** External pages needed to solve the task, e.g. a block explorer for an address. Shown as buttons. */
+  links?: { label: string; href: string }[]
+  /** Small tag above the question, e.g. "Від помічника" for tasks not from the lecturer. */
+  badge?: string
+}
+
 /** Pick all correct options ("(три правильні відповіді)"). */
-export interface MultiQuestion {
+export interface MultiQuestion extends QuestionExtras {
   id: string // "q_<hash>"
   kind: 'multi'
   number: number // number as printed in the source document
@@ -21,7 +33,7 @@ export interface MultiQuestion {
 }
 
 /** Match left items to right items; `distractors` are extra right-side options. */
-export interface MatchQuestion {
+export interface MatchQuestion extends QuestionExtras {
   id: string
   kind: 'match'
   number: number
@@ -35,7 +47,7 @@ export interface MatchQuestion {
  * Fill in the blank: "Стаття ___ Міжнародного пакту …".
  * The sentence is `before` + gap + `after`; the learner types the missing text.
  */
-export interface GapQuestion {
+export interface GapQuestion extends QuestionExtras {
   id: string
   kind: 'gap'
   number: number
@@ -43,6 +55,8 @@ export interface GapQuestion {
   before: string // sentence text before the gap (may be "")
   after: string // sentence text after the gap (may be "")
   answers: string[] // accepted answers; answers[0] is the canonical one shown as "правильно"
+  /** Exact match only (still case-insensitive, trimmed): no typo tolerance. For hashes, codes, addresses. */
+  exact?: boolean
 }
 
 export type Question = MultiQuestion | MatchQuestion | GapQuestion
@@ -57,6 +71,10 @@ export interface TestSet {
   source: string // source file name
   date?: string // ISO date from the file name, if any
   questions: Question[]
+  /** True when the answers were drafted without the lecturer's key (show a warning). */
+  unverified?: boolean
+  /** Shown on the set page above the questions (plain text, may contain blank-line paragraphs). */
+  intro?: string
 }
 
 export interface Term {
@@ -87,12 +105,30 @@ export interface Subject {
   emoji: string
   setIds: string[]
   glossaryIds: string[]
+  /** Instruction / theory pages of the subject (see Guide). */
+  guideIds?: string[]
+}
+
+/** A long-form instruction page (Markdown), e.g. "how to search a blockchain explorer". */
+export interface Guide {
+  id: string // e.g. "tsyfr-blockchain-guide"
+  /** URL segment inside the subject, e.g. "instruktsiia-blokchein". Absent = id. */
+  slug?: string
+  subjectId: string
+  title: string
+  /** One line shown on cards. */
+  summary?: string
+  /** GitHub-flavoured Markdown subset: headings, paragraphs, lists, bold/italic, links, inline code, code blocks, tables, blockquotes, images by URL. */
+  markdown: string
+  /** Set ids this guide trains for (shown as "Перейти до тренажера" buttons). */
+  practiceSetIds?: string[]
 }
 
 export interface ContentIndex {
   subjects: Subject[]
   sets: TestSet[]
   glossaries: Glossary[]
+  guides: Guide[]
 }
 
 // ─────────────────────────────────────────────────────────────

@@ -50,6 +50,7 @@ describe('prerendered pages (scripts/lib/pages.mjs)', () => {
     for (const s of content.sets) built.push(routes.set(s.id), routes.practice(s.id), routes.exam(s.id), routes.review(s.id))
     for (const g of content.glossaries)
       built.push(routes.glossary(g.id), routes.flashcards(g.id), routes.termsQuiz(g.id), routes.review(g.id))
+    for (const g of content.guides) built.push(routes.guide(g.id))
     for (const b of built) expect(paths, b).toContain(b)
     expect(paths.size).toBe(pages.length)
   })

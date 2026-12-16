@@ -40,7 +40,7 @@ const questions = (n) => count(n, 'питання', 'питання', 'пита�
 const termsN = (n) => count(n, 'термін', 'терміни', 'термінів')
 
 /**
- * @param {{ subjects: any[], sets: any[], glossaries: any[] }} content
+ * @param {{ subjects: any[], sets: any[], glossaries: any[], guides?: any[] }} content
  * @returns {{ path: string, title: string, description: string | null }[]}  path without the site base;
  *   description null = keep the one in index.html
  */
@@ -83,9 +83,11 @@ export function listPages(content) {
     const sp = `/${slugOf(subject)}`
     const sets = subject.setIds.map((id) => content.sets.find((s) => s.id === id)).filter(Boolean)
     const glossaries = subject.glossaryIds.map((id) => content.glossaries.find((g) => g.id === id)).filter(Boolean)
+    const guides = (subject.guideIds ?? []).map((id) => (content.guides ?? []).find((g) => g.id === id)).filter(Boolean)
     const what = [
       ...sets.map((s) => `${s.title} (${questions(s.questions.length)})`),
       ...glossaries.map((g) => `${g.title} (${termsN(g.terms.length)})`),
+      ...guides.map((g) => g.title),
     ].join(', ')
     pages.push({
       path: sp,
@@ -146,6 +148,14 @@ export function listPages(content) {
           description: `Інтервальне повторення термінів: ${ctx}.`,
         },
       )
+    }
+
+    for (const g of guides) {
+      pages.push({
+        path: `${sp}/${slugOf(g)}`,
+        title: pageTitle([g.title, subject.title]),
+        description: `${subject.title} · ${g.title}${g.summary ? `: ${g.summary}` : ''}. Інструкція з прикладами та переходом до тренажера.`,
+      })
     }
   }
   return pages

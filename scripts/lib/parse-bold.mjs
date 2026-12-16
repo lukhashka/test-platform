@@ -85,3 +85,78 @@ export function parseBoldTests(blocks, opts = {}) {
   })
   return { questions, kinds: { multi: questions.length, match: 0, gap: 0 } }
 }
+
+// ───────────────────────── documents without marked answers ─────────────────────────
+//
+// Some files come without any answer marks. A separate key file
+// (manifest "answerKey", e.g. tests-level-2.key.json) then names, for each
+// question, the start of its text and the starts of its correct options.
+// Questions are found by those starts, so the document's own layout does
+// not matter; every other non-empty paragraph is an option.
+
+const norm = (s) => cleanText(s).toLowerCase().replace(/['’ʼ‘`]/g, "'").replace(/\s+/g, ' ').trim()
+
+/**
+ * @param {any[]} blocks
+ * @param {{ answers: { question: string, answers: string[], confidence?: string, why?: string }[] }} key
+ */
+export function parseKeyedTests(blocks, key, opts = {}) {
+  const issues = opts.issues ?? new Issues()
+  const entries = Array.isArray(key?.answers) ? key.answers : []
+  if (!entries.length) issues.error('answerKey', 'the answer key has no "answers"')
+  const used = new Set()
+  const chunks = []
+  let cur = null
+  for (const b of blocks) {
+    if (b.type !== 'p') continue
+    const text = cleanText(b.text)
+    if (!text) continue
+    const ki = entries.findIndex((e, i) => !used.has(i) && norm(text).startsWith(norm(e.question)))
+    if (ki >= 0) {
+      used.add(ki)
+      cur = { number: chunks.length + 1, stem: text, entry: entries[ki], items: [] }
+      chunks.push(cur)
+      continue
+    }
+    if (!cur) {
+      issues.warn(`block ${b.index}`, `text before the first keyed question (ignored): "${preview(text)}"`)
+      continue
+    }
+    cur.items.push(text)
+  }
+  entries.forEach((e, i) => {
+    if (!used.has(i)) issues.error('answerKey', `question not found in the document: "${preview(e.question)}"`)
+  })
+
+  const questions = chunks.map((c) => {
+    const where = `Q${c.number}`
+    const wanted = c.entry.answers.map(norm)
+    const choices = c.items.map((t, i) => ({
+      id: String.fromCharCode(97 + i),
+      text: tidyChoice(t),
+      correct: wanted.some((w) => norm(t).startsWith(w)),
+    }))
+    for (const w of wanted) {
+      const hits = c.items.filter((t) => norm(t).startsWith(w)).length
+      if (hits !== 1) issues.error(where, `key answer "${preview(w, 40)}" matches ${hits} options`)
+    }
+    const hint = parseHint(c.stem)
+    const nCorrect = choices.filter((ch) => ch.correct).length
+    const prompt = stripHint(c.stem)
+    const expectedCount = hint?.count ?? nCorrect
+    if (expectedCount !== nCorrect) issues.error(where, `the question asks for ${expectedCount} answer(s) but the key gives ${nCorrect}`)
+    if (choices.length < 2) issues.error(where, `only ${choices.length} option(s)`)
+    const q = {
+      id: stableId('q_', [prompt, ...choices.map((ch) => ch.text).sort()]),
+      kind: 'multi',
+      number: c.number,
+      prompt,
+      expectedCount,
+      choices,
+    }
+    if (c.entry.why) q.explanation = c.entry.why
+    if (c.entry.confidence) q.confidence = c.entry.confidence
+    return q
+  })
+  return { questions, kinds: { multi: questions.length, match: 0, gap: 0 } }
+}

@@ -227,8 +227,11 @@ export function normalizeGap(s: string): string {
 const DIGITS_ONLY = /^\d+$/
 const stripZeros = (d: string) => d.replace(/^0+(?=\d)/, '')
 
-/** A numeric gap ("Стаття ___"): the canonical answer is a number. */
-export const isNumericGap = (q: GapQuestion) => DIGITS_ONLY.test(normalizeGap(q.answers[0] ?? ''))
+/** A numeric gap ("Стаття ___"): the canonical answer is a number. Exact gaps (hashes, codes) never are. */
+export const isNumericGap = (q: GapQuestion) => !q.exact && DIGITS_ONLY.test(normalizeGap(q.answers[0] ?? ''))
+
+/** Form compared for `exact` gaps: only trimmed and lower-cased (no folding, digits or typos). */
+const exactForm = (s: string) => s.normalize('NFC').trim().toLowerCase()
 
 /** Damerau–Levenshtein (optimal string alignment) distance. */
 export function editDistance(a: string, b: string): number {
@@ -254,6 +257,8 @@ const typoBudget = (len: number) => (len >= 10 ? 2 : len >= 5 ? 1 : 0)
  * ("ст. 26", "26-й" → 26; "126" is wrong; no typo tolerance). Text
  * compares normalised forms; a near miss (1 edit from 5 letters, 2 from
  * 10) still counts, flagged `typo` so feedback shows the right spelling.
+ * `exact` gaps (hashes, codes) accept only the same text, ignoring case
+ * and surrounding spaces.
  */
 export function gradeGap(q: GapQuestion, text: string): Grade {
   const verdict = (correct: boolean, expected: string, typo = false): Grade => ({
@@ -265,8 +270,13 @@ export function gradeGap(q: GapQuestion, text: string): Grade {
     expected,
     ...(typo ? { typo } : {}),
   })
-  const typed = normalizeGap(text)
   const canonical = q.answers[0] ?? ''
+  if (q.exact) {
+    const typedExact = exactForm(text)
+    const hit = typedExact ? q.answers.find((a) => exactForm(a) === typedExact) : undefined
+    return hit !== undefined ? verdict(true, hit) : verdict(false, canonical)
+  }
+  const typed = normalizeGap(text)
   if (!typed) return verdict(false, canonical)
   const numbers = typed.match(/\d+/g) ?? []
   let near: string | null = null

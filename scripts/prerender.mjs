@@ -22,13 +22,14 @@ const GENERATED = path.join(ROOT, 'src', 'content', 'generated')
 const ORIGIN = (process.env.SITE_ORIGIN ?? 'https://lukhashka.github.io').replace(/\/+$/, '')
 
 function loadContent() {
-  const content = { subjects: [], sets: [], glossaries: [] }
+  const content = { subjects: [], sets: [], glossaries: [], guides: [] }
   for (const name of fs.readdirSync(GENERATED)) {
     if (!name.endsWith('.json')) continue
     const value = JSON.parse(fs.readFileSync(path.join(GENERATED, name), 'utf8'))
     if (name === 'subjects.json') content.subjects = value
     else if (name.startsWith('set.')) content.sets.push(value)
     else if (name.startsWith('glossary.')) content.glossaries.push(value)
+    else if (name.startsWith('guide.')) content.guides.push(value)
   }
   return content
 }

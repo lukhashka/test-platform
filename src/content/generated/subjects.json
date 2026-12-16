@@ -29,8 +29,14 @@
     "title": "Цифровізація юридичної діяльності",
     "emoji": "💻",
     "setIds": [
-      "tsyfr-level-1"
+      "tsyfr-level-1",
+      "tsyfr-level-2",
+      "tsyfr-level-3",
+      "tsyfr-blockchain-practice"
     ],
-    "glossaryIds": []
+    "glossaryIds": [],
+    "guideIds": [
+      "tsyfr-blockchain-guide"
+    ]
   }
 ]

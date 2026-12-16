@@ -4,7 +4,7 @@ import { Icon, type IconName } from '../components/Icon'
 import { MasteryBar } from '../components/MasteryBar'
 import { count, percent } from '../components/format'
 import { useNow } from '../components/hooks'
-import { content, getGlossary, getSet } from '../content'
+import { content, getGlossary, getGuide, getSet } from '../content'
 import { routes, useRouteSubject } from '../lib/routes'
 import {
   dueCount,
@@ -18,7 +18,7 @@ import {
 } from '../lib/stats'
 import { useProgress } from '../lib/store'
 import type { Subject } from '../types'
-import { GlossaryCard, SetCard } from './ContentCards'
+import { GlossaryCard, GuideCard, SetCard } from './ContentCards'
 import { MissingContent } from './NotFoundPage'
 
 /** /<subject>: everything of one subject — sets, glossaries, mastery, quick actions. */
@@ -43,6 +43,7 @@ function SubjectView({ subject }: { subject: Subject }) {
   const now = useNow()
   const sets = subject.setIds.map(getSet).filter((s) => s !== undefined)
   const glossaries = subject.glossaryIds.map(getGlossary).filter((g) => g !== undefined)
+  const guides = (subject.guideIds ?? []).map(getGuide).filter((g) => g !== undefined)
   const ids = useMemo(() => subjectItemIds(subject, content.sets, content.glossaries), [subject])
   const m = mastery(cards, ids)
   const questions = sets.reduce((n, s) => n + s.questions.length, 0)
@@ -128,6 +129,20 @@ function SubjectView({ subject }: { subject: Subject }) {
               <span>{a.sub}</span>
             </Link>
           ))}
+        </section>
+      )}
+
+      {guides.length > 0 && (
+        <section className="pg-section">
+          <div className="pg-section-head">
+            <h2>Інструкції</h2>
+            <span className="muted small">прочитай перед тренажером</span>
+          </div>
+          <div className="pg-lib-grid">
+            {guides.map((g) => (
+              <GuideCard key={g.id} guide={g} />
+            ))}
+          </div>
         </section>
       )}
 

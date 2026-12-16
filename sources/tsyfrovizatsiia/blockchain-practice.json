@@ -1,0 +1,606 @@
+{
+  "$comment": "Practice tasks written by Claude from real public Bitcoin data (mempool.space API, fetched 2026-12-16). All answers are permanent blockchain facts: first/specific transactions, block heights, amounts, fees, inputs. Avoid tasks whose answer can change (balance, total tx count, \"latest transaction\").",
+  "intro": "Тренажер до задач ІІІ рівня. Задачі 1–10 — тип «геш транзакції», 11–20 — тип «номер блоку» (як у викладача, але на інших справах). Задачі 21–30 позначені «Від помічника»: це додаткові навички — суми, дати, комісії, входи й виходи, «слідами коштів». Усі відповіді взято з реального блокчейну.",
+  "questions": [
+    {
+      "kind": "gap",
+      "badge": "Тип 1 · геш транзакції",
+      "prompt": "WannaCry, адреса №2",
+      "before": "Адреса 115p7UMMngoj1pMvkpHijcRdfJNXj6LrLn — ще одна з трьох адрес, на які WannaCry вимагав викуп. Знайди першу за часом транзакцію на цю адресу. Перші 5 символів її гешу:",
+      "after": "",
+      "answers": [
+        "01b9e"
+      ],
+      "exact": true,
+      "explanation": "Перша оплата — 12.05.2017 14:34:58 UTC, блок 466 054, +0,15 BTC. Геш 01b9e19b74335b6ab5f56abee48a861ede31d997a64d4d624748ae65921c8e86 → 01b9e.",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/115p7UMMngoj1pMvkpHijcRdfJNXj6LrLn"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Тип 1 · геш транзакції",
+      "prompt": "WannaCry, адреса №3",
+      "before": "Адреса 13AM4VW2dhxYgXeQepoHkHSQuy6NgaEb94 — третя адреса викупу WannaCry. Знайди першу за часом транзакцію на цю адресу. ОСТАННІ 5 символів її гешу:",
+      "after": "",
+      "answers": [
+        "4ece9"
+      ],
+      "exact": true,
+      "explanation": "Перша транзакція — 12.05.2017 11:08:21 UTC, блок 466 030, +0,0053 BTC. Геш cce780ee91f0eda86d733f8fa93e23eb676ea1dd43c0822353501de61414ece9 → останні 5: 4ece9. Уважно: тут просять кінець гешу, а не початок.",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/13AM4VW2dhxYgXeQepoHkHSQuy6NgaEb94"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Тип 1 · геш транзакції",
+      "prompt": "Colonial Pipeline: викуп",
+      "before": "У травні 2021 група DarkSide атакувала Colonial Pipeline (найбільший трубопровід пального в США), і компанія заплатила викуп. Частину викупу зібрали на адресі bc1qq2euq8pw950klpjcawuy4uj39ym43hs6cfsegq. Знайди першу транзакцію на цю адресу. Перші 5 символів гешу:",
+      "after": "",
+      "answers": [
+        "daf38"
+      ],
+      "exact": true,
+      "explanation": "Перша транзакція — 28.05.2021 03:06 UTC, блок 685 213, +69,604 BTC. Геш daf38c7b38eb0a587cf843f47000d5c294affb4f56017370ad48c5147f5e69d9 → daf38. Ця транзакція має десятки входів — так виглядає «збирання» коштів з багатьох адрес в одну.",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/bc1qq2euq8pw950klpjcawuy4uj39ym43hs6cfsegq"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Тип 1 · геш транзакції",
+      "prompt": "Colonial Pipeline: вилучення ФБР",
+      "before": "Тепер знайди на тій самій адресі bc1qq2euq8pw950klpjcawuy4uj39ym43hs6cfsegq транзакцію, якою 7 червня 2021 року вивели приблизно 63,7 BTC (саме стільки ФБР оголосило вилученим). ОСТАННІ 5 символів її гешу:",
+      "after": "",
+      "answers": [
+        "4cf7a"
+      ],
+      "exact": true,
+      "explanation": "Транзакція 943f2d576ed8d9f388ba75eb82fe35cce29479b84121827ac368a5a94f44cf7a, 07.06.2021 17:45 UTC, блок 686 683: 63,69996546 BTC пішли на bc1qpx7vy…, а решта 5,904 BTC повернулася на ту саму адресу (це «решта», change). Останні 5 символів — 4cf7a. У mempool.space на сторінці адреси сума цієї транзакції показана як −63,7 BTC.",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/bc1qq2euq8pw950klpjcawuy4uj39ym43hs6cfsegq"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Тип 1 · геш транзакції",
+      "prompt": "Піца за 10 000 BTC",
+      "before": "22 травня 2010 року програміст Ласло Ганєч купив дві піци за 10 000 BTC — це вважають першою покупкою реального товару за біткоїни (тепер 22 травня — Bitcoin Pizza Day). Біткоїни отримала адреса 17SkEw2md5avVNyYgj6RiXuQKNwkXaxFyQ. Знайди першу транзакцію на цю адресу. Перші 5 символів гешу:",
+      "after": "",
+      "answers": [
+        "a1075"
+      ],
+      "exact": true,
+      "explanation": "Перша транзакція — та сама «піцова»: a1075db55d416d3ca199f55b6084e2115b9345e16c5cf302fc80e9d5fbf5d48d, 22.05.2010 18:16 UTC, блок 57 043, +10 000 BTC → a1075. Адреса пізніше отримала ще сотні дрібних переказів від «туристів» — тому сортування за часом обов’язкове.",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/17SkEw2md5avVNyYgj6RiXuQKNwkXaxFyQ"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Тип 1 · геш транзакції",
+      "prompt": "Піца: куди пішли біткоїни",
+      "before": "Отримувач «піцових» 10 000 BTC (адреса 17SkEw2md5avVNyYgj6RiXuQKNwkXaxFyQ) того ж дня переказав їх далі. Знайди першу ВИХІДНУ транзакцію з цієї адреси (сума з мінусом). ОСТАННІ 5 символів її гешу:",
+      "after": "",
+      "answers": [
+        "f4d79"
+      ],
+      "exact": true,
+      "explanation": "Вихідна транзакція cca7507897abc89628f450e8b1e0c6fca4ec3f7b34cccf55f3f531c659ff4d79, 22.05.2010 18:26 UTC (лише через 10 хвилин), блок 57 044, −10 000 BTC → f4d79. Вхідні й вихідні транзакції в mempool.space розрізняються знаком суми: зелена «+», червона «−».",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/17SkEw2md5avVNyYgj6RiXuQKNwkXaxFyQ"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Тип 1 · геш транзакції",
+      "prompt": "Злам Twitter 2020",
+      "before": "15 липня 2020 року зловмисники зламали Twitter-акаунти Ілона Маска, Барака Обами, Білла Гейтса та інших і опублікували «подвою ваші біткоїни». Гроші йшли на адресу bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh. Знайди НАЙБІЛЬШУ вхідну транзакцію на цю адресу. Перші 5 символів гешу:",
+      "after": "",
+      "answers": [
+        "63015"
+      ],
+      "exact": true,
+      "explanation": "Найбільший внесок — +4,56036318 BTC, 15.07.2020 21:43 UTC, блок 639 416, геш 63015d329fc7b9fde1809291ca4b483112ea9abe05bbe47fa6b8677ee860f119 → 63015. На адресі понад тисячу транзакцій (більшість — пізніший спам по кілька сатоші), тому шукай за сумою, а не гортай усе.",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Тип 1 · геш транзакції",
+      "prompt": "Bitfinex: найбільший переказ",
+      "before": "Повернімося до адреси bc1qazcm763858nkj2dj986etajv6wquslv8uxwczt (біткоїни зі зламу Bitfinex, задача 1 рівня ІІІ). 1 лютого 2022 року на неї прийшло кілька великих транзакцій. Знайди НАЙБІЛЬШУ з них (15 000 BTC). Перші 5 символів гешу:",
+      "after": "",
+      "answers": [
+        "9d069"
+      ],
+      "exact": true,
+      "explanation": "Транзакція 9d06994238d0de958033f42db39a6d2cc0de35e84be0ed080e41f017f02dffb3, 01.02.2022 04:57 UTC, блок 721 287, +15 000 BTC → 9d069.",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/bc1qazcm763858nkj2dj986etajv6wquslv8uxwczt"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Тип 1 · геш транзакції",
+      "prompt": "Silk Road: пробний переказ",
+      "before": "Адреса bc1qa5wkgaew2dkv56kfvj49j0av5nml45x9ek9hz6 (біткоїни Silk Road, «Індивідуум X», задача 2 рівня ІІІ). Перед основним переказом 69 369 BTC на адресу прийшов маленький пробний — рівно 1 BTC. ОСТАННІ 5 символів гешу цієї пробної транзакції:",
+      "after": "",
+      "answers": [
+        "a0b57"
+      ],
+      "exact": true,
+      "explanation": "Пробна транзакція 0d13a52e3b640d05cdf31b41f335b327f126cb79d9eec1e2bc46556ef30a0b57, 03.11.2020 21:31 UTC, блок 655 282, рівно 1 BTC → a0b57. Основні 69 369 BTC прийшли через 4 хвилини 22 секунди, у наступному блоці. Пробний переказ перевіряє, що адреса правильна, — його часто роблять і держави, і злочинці.",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/bc1qa5wkgaew2dkv56kfvj49j0av5nml45x9ek9hz6"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Тип 1 · геш транзакції",
+      "prompt": "Petya: виведення викупу",
+      "before": "Адреса 1Mz7153HMuxXTuR2R1t78mGSdzaAtNbBWX (викуп Petya, задача 5 рівня ІІІ). Знайди найбільшу ВИХІДНУ транзакцію з цієї адреси (близько −3,97 BTC). Перші 5 символів гешу:",
+      "after": "",
+      "answers": [
+        "6408a"
+      ],
+      "exact": true,
+      "explanation": "Транзакція 6408a062f5bb93d3a3603492a1c78f7713b0fb4eb629c7aa9dbc03c8dd2adbd3, 04.07.2017 22:19 UTC (у Києві вже 5 липня), блок 474 253, −3,96983955 BTC → 6408a.",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/1Mz7153HMuxXTuR2R1t78mGSdzaAtNbBWX"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Тип 2 · номер блоку",
+      "prompt": "WannaCry, адреса №2",
+      "before": "Адреса 115p7UMMngoj1pMvkpHijcRdfJNXj6LrLn (викуп WannaCry). Номер блоку, до якого включено ПЕРШУ транзакцію на цю адресу:",
+      "after": "",
+      "answers": [
+        "466054"
+      ],
+      "explanation": "Перша транзакція 01b9e19b… — блок 466 054 (12.05.2017 14:34 UTC). Номер блоку на сторінці транзакції в mempool.space підписаний як «Block» або видно в рядку підтвердження.",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/115p7UMMngoj1pMvkpHijcRdfJNXj6LrLn"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Тип 2 · номер блоку",
+      "prompt": "WannaCry, адреса №3",
+      "before": "Адреса 13AM4VW2dhxYgXeQepoHkHSQuy6NgaEb94 (викуп WannaCry). Номер блоку ПЕРШОЇ транзакції на цю адресу:",
+      "after": "",
+      "answers": [
+        "466030"
+      ],
+      "explanation": "Перша транзакція cce780ee… — блок 466 030 (12.05.2017 11:08 UTC). Зверни увагу: це на 14 блоків РАНІШЕ, ніж перша оплата на адресу 12t9YDP… з рівня ІІІ (466 044).",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/13AM4VW2dhxYgXeQepoHkHSQuy6NgaEb94"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Тип 2 · номер блоку",
+      "prompt": "Colonial Pipeline: викуп",
+      "before": "Адреса bc1qq2euq8pw950klpjcawuy4uj39ym43hs6cfsegq (Colonial Pipeline). Номер блоку ПЕРШОЇ транзакції на цю адресу:",
+      "after": "",
+      "answers": [
+        "685213"
+      ],
+      "explanation": "Блок 685 213, 28.05.2021 03:06 UTC, +69,604 BTC.",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/bc1qq2euq8pw950klpjcawuy4uj39ym43hs6cfsegq"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Тип 2 · номер блоку",
+      "prompt": "Colonial Pipeline: вилучення",
+      "before": "На тій самій адресі bc1qq2euq8pw950klpjcawuy4uj39ym43hs6cfsegq знайди транзакцію 7 червня 2021 року, якою вивели ≈63,7 BTC. Номер її блоку:",
+      "after": "",
+      "answers": [
+        "686683"
+      ],
+      "explanation": "Блок 686 683 (07.06.2021 17:45 UTC). Наступна транзакція в блоці 686 684 вивела решту 5,9 BTC.",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/bc1qq2euq8pw950klpjcawuy4uj39ym43hs6cfsegq"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Тип 2 · номер блоку",
+      "prompt": "Піца за 10 000 BTC",
+      "before": "Знайди за гешем транзакцію a1075db55d416d3ca199f55b6084e2115b9345e16c5cf302fc80e9d5fbf5d48d (та сама «піцова»). Номер блоку:",
+      "after": "",
+      "answers": [
+        "57043"
+      ],
+      "explanation": "Блок 57 043, 22.05.2010. Тут навичка інша: шукаєш не адресу, а транзакцію — встав геш у пошук mempool.space.",
+      "links": [
+        {
+          "label": "Відкрити пошук mempool.space",
+          "href": "https://mempool.space/tx/a1075db55d416d3ca199f55b6084e2115b9345e16c5cf302fc80e9d5fbf5d48d"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Тип 2 · номер блоку",
+      "prompt": "Перший переказ між людьми",
+      "before": "12 січня 2009 року Сатоші Накамото надіслав 10 BTC розробнику Гелу Фінні — це перший відомий переказ біткоїна між двома людьми. Знайди транзакцію f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16. Номер її блоку:",
+      "after": "",
+      "answers": [
+        "170"
+      ],
+      "explanation": "Блок 170. У 2009 році біткоїни часто надсилали прямо на публічний ключ (формат P2PK), тому замість адреси оглядач показує довгий ключ — це нормально.",
+      "links": [
+        {
+          "label": "Відкрити транзакцію в mempool.space",
+          "href": "https://mempool.space/tx/f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Тип 2 · номер блоку",
+      "prompt": "Lazarus: слідами коштів",
+      "before": "З адреси bc1qkrkxgvp2te3xhgn74c2azt4flf9u05y56kh3a9 (Lazarus, задача 6 рівня ІІІ) кошти згодом вивели одним переказом. Знайди цю ВИХІДНУ транзакцію. Номер її блоку:",
+      "after": "",
+      "answers": [
+        "807450"
+      ],
+      "explanation": "Вихідна транзакція b7875df3… — блок 807 450 (13.09.2023), −8,66 BTC на адресу bc1qpmpzk…. Пастка: 806 577 — це блок першої, ВХІДНОЇ транзакції (відповідь задачі 6).",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/bc1qkrkxgvp2te3xhgn74c2azt4flf9u05y56kh3a9"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Тип 2 · номер блоку",
+      "prompt": "Lazarus: великий вихід",
+      "before": "Адреса 3LU8wRu4ZnXP4UM8Yo6kkTiGHM9BubgyiG (TraderTraitor/Lazarus, задача 9 рівня ІІІ). Знайди транзакцію, якою з адреси вивели ≈297 BTC. Номер її блоку:",
+      "after": "",
+      "answers": [
+        "845389"
+      ],
+      "explanation": "Транзакція aed6264e… — блок 845 389 (27.05.2024): −296,99984050 BTC. Тобто кошти пролежали на адресі понад 9 місяців після попередження ФБР.",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/3LU8wRu4ZnXP4UM8Yo6kkTiGHM9BubgyiG"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Тип 2 · номер блоку",
+      "prompt": "Lazarus: великий вихід №2",
+      "before": "Адреса 39idqitN9tYNmq3wYanwg3MitFB5TZCjWu (задача 10 рівня ІІІ). Знайди транзакцію, якою з адреси вивели ≈109,88 BTC. Номер її блоку:",
+      "after": "",
+      "answers": [
+        "836097"
+      ],
+      "explanation": "Транзакція 729d66f1… — блок 836 097 (24.03.2024), −109,88308933 BTC.",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/39idqitN9tYNmq3wYanwg3MitFB5TZCjWu"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Тип 2 · номер блоку",
+      "prompt": "Злам Twitter 2020",
+      "before": "Адреса bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh (шахрайство під час зламу Twitter). Номер блоку ПЕРШОЇ транзакції на цю адресу:",
+      "after": "",
+      "answers": [
+        "639402"
+      ],
+      "explanation": "Блок 639 402, 15.07.2020 19:04 UTC — перший «внесок» 0,0002 BTC. На адресі понад тисячу транзакцій, тож гортай історію до самого кінця (найстаріші внизу) або відсортуй.",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"
+        }
+      ]
+    },
+    {
+      "kind": "multi",
+      "badge": "Від помічника · інші навички",
+      "prompt": "Суми: Colonial Pipeline. Скільки біткоїнів пішло з адреси bc1qq2euq8pw950klpjcawuy4uj39ym43hs6cfsegq 7 червня 2021 року на адресу, що починається з bc1qpx7vy?",
+      "choices": [
+        {
+          "text": "≈63,7 BTC",
+          "correct": true
+        },
+        {
+          "text": "≈69,6 BTC",
+          "correct": false
+        },
+        {
+          "text": "≈5,9 BTC",
+          "correct": false
+        },
+        {
+          "text": "≈75,5 BTC",
+          "correct": false
+        }
+      ],
+      "explanation": "Транзакція 943f2d57…: 63,69996546 BTC → bc1qpx7vy… (це вилучення ФБР). 69,6 — це сума, що прийшла 28 травня, 5,9 — решта, повернута на ту саму адресу.",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/bc1qq2euq8pw950klpjcawuy4uj39ym43hs6cfsegq"
+        }
+      ]
+    },
+    {
+      "kind": "multi",
+      "badge": "Від помічника · інші навички",
+      "prompt": "Пробні транзакції: Bitfinex. Яку суму мала НАЙПЕРША транзакція на адресу bc1qazcm763858nkj2dj986etajv6wquslv8uxwczt?",
+      "choices": [
+        {
+          "text": "1 BTC",
+          "correct": true
+        },
+        {
+          "text": "10 000 BTC",
+          "correct": false
+        },
+        {
+          "text": "15 000 BTC",
+          "correct": false
+        },
+        {
+          "text": "94 643 BTC",
+          "correct": false
+        }
+      ],
+      "explanation": "Першою прийшла тестова транзакція рівно на 1 BTC (6e0d701a…), а вже потім — 10 000 і 15 000 BTC. 94 643 BTC — загальна сума, а не одна транзакція.",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/bc1qazcm763858nkj2dj986etajv6wquslv8uxwczt"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Від помічника · інші навички",
+      "prompt": "Слідами коштів: адреса отримувача",
+      "before": "З адреси bc1qqvpjgaurtnhc8smkmdtwhx9c8207m0prsyxyjx (Lazarus, задача 7 рівня ІІІ) кошти вивели одним переказом. На яку адресу? Відкрий вихідну транзакцію й випиши перші 5 символів адреси ОТРИМУВАЧА:",
+      "after": "",
+      "answers": [
+        "3EkLW"
+      ],
+      "exact": true,
+      "explanation": "Вихідна транзакція 3338ede9…: 3,87147318 BTC → 3EkLWCWHvidFKepoqo94JnaMZxG5Az9irZ. Регістр у адресах Bitcoin важливий для самої адреси, але тут відповідь перевіряється без урахування регістру. Так слідчі «йдуть за грошима» від адреси до адреси.",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/bc1qqvpjgaurtnhc8smkmdtwhx9c8207m0prsyxyjx"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Від помічника · інші навички",
+      "prompt": "Слідами коштів: розщеплення",
+      "before": "З адреси 3LU8wRu4ZnXP4UM8Yo6kkTiGHM9BubgyiG ≈297 BTC вивели однією транзакцією на ДВІ адреси. Одна отримала рівно 10 BTC. Перші 5 символів адреси, що отримала 10 BTC:",
+      "after": "",
+      "answers": [
+        "1PggY"
+      ],
+      "exact": true,
+      "explanation": "Транзакція aed6264e…: 10 BTC → 1PggYn3nguVHZ5nr88xYSNnD8EtooLhSCh, 286,9997 BTC → bc1qqp6js…. Транзакція може мати кілька виходів — завжди дивись праву частину схеми транзакції.",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/3LU8wRu4ZnXP4UM8Yo6kkTiGHM9BubgyiG"
+        }
+      ]
+    },
+    {
+      "kind": "multi",
+      "badge": "Від помічника · інші навички",
+      "prompt": "Дати: коли на адресу 13AM4VW2dhxYgXeQepoHkHSQuy6NgaEb94 (WannaCry) прийшла перша оплата?",
+      "choices": [
+        {
+          "text": "12 травня 2017",
+          "correct": true
+        },
+        {
+          "text": "27 червня 2017",
+          "correct": false
+        },
+        {
+          "text": "3 серпня 2017",
+          "correct": false
+        },
+        {
+          "text": "15 липня 2020",
+          "correct": false
+        }
+      ],
+      "explanation": "12.05.2017 11:08 UTC — того ж дня, коли почалася атака WannaCry. 27 червня 2017 — атака Petya/NotPetya, 3 серпня 2017 — день, коли викуп WannaCry вивели, 15 липня 2020 — злам Twitter.",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/13AM4VW2dhxYgXeQepoHkHSQuy6NgaEb94"
+        }
+      ]
+    },
+    {
+      "kind": "multi",
+      "badge": "Від помічника · інші навички",
+      "prompt": "Дати: коли злочинці почали виводити викуп з адреси 115p7UMMngoj1pMvkpHijcRdfJNXj6LrLn (WannaCry)?",
+      "choices": [
+        {
+          "text": "3 серпня 2017",
+          "correct": true
+        },
+        {
+          "text": "12 травня 2017",
+          "correct": false
+        },
+        {
+          "text": "4 липня 2017",
+          "correct": false
+        },
+        {
+          "text": "28 травня 2021",
+          "correct": false
+        }
+      ],
+      "explanation": "Перша вихідна транзакція d17829f8… — 03.08.2017 04:41 UTC, −7,34 BTC. Майже через 3 місяці після атаки всі три адреси WannaCry спорожніли протягом години. 4 липня 2017 — виведення з адреси Petya.",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/115p7UMMngoj1pMvkpHijcRdfJNXj6LrLn"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Від помічника · інші навички",
+      "prompt": "Суми: піца",
+      "before": "Скільки BTC отримала адреса 17SkEw2md5avVNyYgj6RiXuQKNwkXaxFyQ у «піцовій» транзакції 22 травня 2010 року? Впиши число без «BTC»:",
+      "after": "",
+      "answers": [
+        "10000"
+      ],
+      "explanation": "Рівно 10 000 BTC (транзакція a1075db5…). Тоді це було ≈41 долар.",
+      "links": [
+        {
+          "label": "Відкрити адресу в mempool.space",
+          "href": "https://mempool.space/address/17SkEw2md5avVNyYgj6RiXuQKNwkXaxFyQ"
+        }
+      ]
+    },
+    {
+      "kind": "multi",
+      "badge": "Від помічника · інші навички",
+      "prompt": "Комісія: яку комісію (fee) заплатили за транзакцію вилучення Colonial Pipeline 943f2d576ed8d9f388ba75eb82fe35cce29479b84121827ac368a5a94f44cf7a?",
+      "choices": [
+        {
+          "text": "3 454 сатоші",
+          "correct": true
+        },
+        {
+          "text": "989 322 сатоші",
+          "correct": false
+        },
+        {
+          "text": "33 000 сатоші",
+          "correct": false
+        },
+        {
+          "text": "99 000 000 сатоші",
+          "correct": false
+        }
+      ],
+      "explanation": "Fee = 3 454 sat (0,00003454 BTC). 989 322 sat — комісія транзакції, що зібрала викуп (у неї десятки входів, тому вона «важча» й дорожча). 1 BTC = 100 000 000 сатоші.",
+      "links": [
+        {
+          "label": "Відкрити транзакцію в mempool.space",
+          "href": "https://mempool.space/tx/943f2d576ed8d9f388ba75eb82fe35cce29479b84121827ac368a5a94f44cf7a"
+        }
+      ]
+    },
+    {
+      "kind": "multi",
+      "badge": "Від помічника · інші навички",
+      "prompt": "Виходи транзакції: скільки біткоїнів Сатоші надіслав Гелу Фінні в транзакції f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16?",
+      "choices": [
+        {
+          "text": "10 BTC",
+          "correct": true
+        },
+        {
+          "text": "40 BTC",
+          "correct": false
+        },
+        {
+          "text": "50 BTC",
+          "correct": false
+        },
+        {
+          "text": "1 BTC",
+          "correct": false
+        }
+      ],
+      "explanation": "Вхід — 50 BTC (нагорода за блок 9). Виходи: 10 BTC Гелу Фінні і 40 BTC назад Сатоші (решта). 50 = 10 + 40, комісії не було.",
+      "links": [
+        {
+          "label": "Відкрити транзакцію в mempool.space",
+          "href": "https://mempool.space/tx/f4184fc596403b9d638783cf57adfe4c75c605f6356fbc91338530e9831e9e16"
+        }
+      ]
+    },
+    {
+      "kind": "gap",
+      "badge": "Від помічника · інші навички",
+      "prompt": "Входи транзакції: піца",
+      "before": "Ласло не мав однієї «монети» на 10 000 BTC — він зібрав суму з багатьох дрібних. Скільки ВХОДІВ (inputs) має транзакція a1075db55d416d3ca199f55b6084e2115b9345e16c5cf302fc80e9d5fbf5d48d?",
+      "after": "",
+      "answers": [
+        "131"
+      ],
+      "explanation": "131 вхід і лише 1 вихід (10 000 BTC). Входи — це попередні надходження, які «витрачаються» цілком; різниця між сумою входів і виходів — комісія (тут 0,99 BTC).",
+      "links": [
+        {
+          "label": "Відкрити транзакцію в mempool.space",
+          "href": "https://mempool.space/tx/a1075db55d416d3ca199f55b6084e2115b9345e16c5cf302fc80e9d5fbf5d48d"
+        }
+      ]
+    }
+  ]
+}

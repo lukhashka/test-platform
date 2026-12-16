@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Import Word tests/glossaries into src/content/generated/*.json.
+// Import Word tests/glossaries (plus hand-written .json sets and Markdown guide pages)
+// into src/content/generated/*.json.
 //
 //   node scripts/import-docx.mjs                 import everything in sources/manifest.json
 //   node scripts/import-docx.mjs --dry-run       parse + print every question, write nothing
 //   node scripts/import-docx.mjs --file <path> [--kind multi|match|tests|glossary] [--json]
-//                                                parse one .docx ad hoc and print it
+//                                                parse one .docx (.json set, .md guide) ad hoc and print it
 //   add --verbose to list notes (harmless normalisations) as well
 //
 // Exit code 1 if anything is an error (nothing is written in that case).
@@ -13,14 +14,15 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildContent, parseDocxBuffer, toJson } from './lib/build.mjs'
+import { buildContent, parseDocxBuffer, parseGuideBuffer, toJson } from './lib/build.mjs'
+import { parseJsonSet } from './lib/parse-json.mjs'
 import { KINDS } from './lib/detect.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SOURCES = path.join(ROOT, 'sources')
 const MANIFEST = path.join(SOURCES, 'manifest.json')
 const OUT = path.join(ROOT, 'src', 'content', 'generated')
-const GENERATED_RE = /^(?:set|glossary)\..+\.json$/
+const GENERATED_RE = /^(?:set|glossary|guide)\..+\.json$/
 
 // ───────────────────────── args ─────────────────────────
 
@@ -60,7 +62,7 @@ function printQuestions(questions) {
       console.log(`\n  Q${q.number} [обери ${q.expectedCount}] ${q.prompt}   (${q.id})`)
       for (const c of q.choices) console.log(`     ${c.correct ? '✓' : '✗'} ${c.id}) ${c.text}`)
     } else if (q.kind === 'gap') {
-      console.log(`\n  Q${q.number} [пропуск] ${q.prompt}   (${q.id})`)
+      console.log(`\n  Q${q.number} [пропуск${q.exact ? ', точно' : ''}] ${q.prompt}   (${q.id})`)
       console.log(`     ${q.before}⟦${q.answers.join(' | ')}⟧${q.after}`)
     } else {
       console.log(`\n  Q${q.number} [${q.ordered ? 'послідовність' : 'відповідність'}] ${q.prompt}   (${q.id})`)
@@ -81,7 +83,8 @@ function printGlossary(sections, terms) {
 }
 
 function printParsed(parsed) {
-  if (parsed.kind === 'glossary') printGlossary(parsed.sections, parsed.terms)
+  if (parsed.kind === 'guide') for (const h of parsed.headings) console.log(`  # ${h}`)
+  else if (parsed.kind === 'glossary') printGlossary(parsed.sections, parsed.terms)
   else if (parsed.questions) printQuestions(parsed.questions)
 }
 
@@ -94,10 +97,19 @@ function countLine(issues) {
 function runSingleFile(args) {
   const file = path.resolve(args.file)
   if (!fs.existsSync(file)) throw new Error(`file not found: ${file}`)
-  const parsed = parseDocxBuffer(fs.readFileSync(file), args.kind)
+  const isGuide = /\.md$/i.test(file)
+  const parsed = isGuide
+    ? parseGuideBuffer(fs.readFileSync(file))
+    : /\.json$/i.test(file)
+      ? { ...parseJsonSet(fs.readFileSync(file, 'utf8')), kind: 'set' }
+      : parseDocxBuffer(fs.readFileSync(file), args.kind)
   const issues = parsed.issues.list
   if (args.json) {
-    const body = parsed.kind === 'glossary' ? { sections: parsed.sections, terms: parsed.terms } : { questions: parsed.questions ?? [] }
+    const body = isGuide
+      ? { markdown: parsed.markdown }
+      : parsed.kind === 'glossary'
+        ? { sections: parsed.sections, terms: parsed.terms }
+        : { questions: parsed.questions ?? [] }
     console.log(toJson(body).trimEnd())
   } else {
     console.log(`${path.basename(file)} — kind: ${parsed.kind ?? '?'}`)
@@ -137,13 +149,14 @@ function runManifest(args) {
     }
   }
 
-  // Unaccounted .docx files are probably new tests someone forgot to list.
+  // Unaccounted .docx / .json / .md files are probably new tests someone forgot to list.
   const listed = new Set(report.map((e) => e.file))
+  for (const s of manifest.subjects) for (const f of s.files) if (f.answerKey) listed.add(`${s.id}/${f.answerKey}`)
   const unlisted = []
   for (const dir of fs.readdirSync(SOURCES, { withFileTypes: true })) {
     if (!dir.isDirectory()) continue
     for (const f of fs.readdirSync(path.join(SOURCES, dir.name)))
-      if (/\.docx$/i.test(f) && !f.startsWith('~$') && !listed.has(`${dir.name}/${f}`)) unlisted.push(`${dir.name}/${f}`)
+      if (/\.(?:docx|md|json)$/i.test(f) && !f.startsWith('~$') && !listed.has(`${dir.name}/${f}`)) unlisted.push(`${dir.name}/${f}`)
   }
 
   console.log('\n=== Import report')
@@ -199,7 +212,7 @@ function runManifest(args) {
 try {
   const args = parseArgs(process.argv.slice(2))
   if (args.help) {
-    console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 12).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'))
+    console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 13).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'))
     process.exit(0)
   }
   process.exitCode = args.file ? runSingleFile(args) : runManifest(args)

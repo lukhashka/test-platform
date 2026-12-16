@@ -925,3 +925,20 @@ a.ui-subject-chip:hover { background: color-mix(in srgb, var(--accent-soft) 70%,
 @media (prefers-reduced-motion: reduce) {
   .ui-skel { animation: none; }
 }
+
+/* ── Guides, unverified sets, set intro ─────────────────────── */
+.pg-lib-title { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+.pg-unverified { font-size: 0.72rem; font-weight: 650; letter-spacing: 0.02em; vertical-align: middle; }
+.pg-head h1 .pg-unverified { margin-left: 8px; position: relative; top: -3px; }
+.pg-guide-summary { margin: 0; color: var(--text-2); font-size: 0.92rem; line-height: 1.45; }
+.pg-guide-card { gap: 6px; }
+.pg-guide-body { padding: 20px 18px; }
+@media (min-width: 640px) { .pg-guide-body { padding: 28px 32px; } }
+.pg-guide-practice { display: flex; flex-direction: column; gap: 10px; max-width: 68ch; }
+.pg-guide-btn { justify-content: flex-start; text-align: left; min-height: 52px; border-radius: var(--radius); }
+.pg-guide-btn span { min-width: 0; }
+.pg-callout { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius-sm); font-size: 0.94rem; line-height: 1.5; }
+.pg-callout p { margin: 0; }
+.pg-callout-warn { background: var(--warn-soft); color: var(--text); border-left: 4px solid var(--warn); }
+.pg-set-intro { padding: 16px 18px; }
+.pg-clamp { overflow-wrap: anywhere; }

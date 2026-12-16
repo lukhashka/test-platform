@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
-import type { AnswerLog, GapQuestion, MatchQuestion, MultiQuestion, Term } from '../../../types'
+import type { AnswerLog, GapQuestion, MatchQuestion, MultiQuestion, Question, Term } from '../../../types'
 import { decodeGap, decodeMatch, gapSentence, gradeGap, gradeMatch, gradeMulti, rightOptionsOf, type Grade } from '../engine'
 import { findItem } from '../lookup'
 import { Feedback } from './Feedback'
 import { GapQuestionView } from './GapQuestionView'
 import { MatchQuestionView } from './MatchQuestionView'
 import { MultiQuestionView } from './MultiQuestionView'
+import { Explanation, QuestionBadge, QuestionLinks } from './QuestionExtras'
 import { StarButton } from './StarButton'
 import { TermCard } from './TermQuestionView'
 import '../quiz.css'
@@ -64,6 +65,8 @@ interface FrameProps {
   label: string // number shown in the badge
   title: string
   grade?: Grade
+  /** For its badge, links and «Чому так» (terms have none). */
+  question?: Question
   children: ReactNode
 }
 
@@ -77,7 +80,7 @@ function Extras({ log }: { log: AnswerLog }) {
   )
 }
 
-function Frame({ log, setId, label, title, grade, children }: FrameProps) {
+function Frame({ log, setId, label, title, grade, question, children }: FrameProps) {
   return (
     <li className={`card qz-break${log.correct ? ' is-ok' : ''}`}>
       <details open={!log.correct}>
@@ -88,7 +91,16 @@ function Frame({ log, setId, label, title, grade, children }: FrameProps) {
           <Extras log={log} />
           <StarButton itemId={log.itemId} setId={setId} compact />
         </summary>
-        <div className="qz-break-body">{children}</div>
+        <div className="qz-break-body">
+          {question?.badge && (
+            <div>
+              <QuestionBadge badge={question.badge} />
+            </div>
+          )}
+          <QuestionLinks links={question?.links} />
+          {children}
+          <Explanation question={question} />
+        </div>
       </details>
     </li>
   )
@@ -98,7 +110,7 @@ function MultiItem({ log, position, question, setId }: { log: AnswerLog; positio
   const picked = log.picked ?? []
   const grade = gradeMulti(question, picked)
   return (
-    <Frame log={log} setId={setId} label={`№${question.number || position}`} title={question.prompt} grade={grade}>
+    <Frame log={log} setId={setId} label={`№${question.number || position}`} title={question.prompt} grade={grade} question={question}>
       {!isUnanswered(log) && <Feedback grade={grade} kind="multi" />}
       <MultiQuestionView question={question} order={question.choices.map((c) => c.id)} picked={picked} revealed />
     </Frame>
@@ -109,7 +121,7 @@ function MatchItem({ log, position, question, setId }: { log: AnswerLog; positio
   const links = decodeMatch(log.picked)
   const grade = gradeMatch(question, links)
   return (
-    <Frame log={log} setId={setId} label={`№${question.number || position}`} title={question.prompt} grade={grade}>
+    <Frame log={log} setId={setId} label={`№${question.number || position}`} title={question.prompt} grade={grade} question={question}>
       {!isUnanswered(log) && <Feedback grade={grade} kind="match" />}
       <MatchQuestionView question={question} rightOptions={rightOptionsOf(question)} links={links} revealed />
     </Frame>
@@ -120,7 +132,7 @@ function GapItem({ log, position, question, setId }: { log: AnswerLog; position:
   const text = decodeGap(log.picked)
   const grade = gradeGap(question, text)
   return (
-    <Frame log={log} setId={setId} label={`№${question.number || position}`} title={gapSentence(question)} grade={grade}>
+    <Frame log={log} setId={setId} label={`№${question.number || position}`} title={gapSentence(question)} grade={grade} question={question}>
       {!isUnanswered(log) && <Feedback grade={grade} kind="gap" />}
       <GapQuestionView question={question} text={text} revealed />
     </Frame>

@@ -585,3 +585,30 @@ button.qz-match-slot:active { transform: scale(0.99); }
 .qz-star.is-on { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
 .qz-star-label { font-size: 0.85rem; }
 .qz-break summary .qz-star { margin-left: auto; flex: none; }
+
+/* ── Question extras: badge, links, «Чому так», exact gaps ─── */
+.qz-prompt, .qz-break-title, .qz-gap-sentence { overflow-wrap: anywhere; }
+.qz-badge { align-self: flex-start; background: var(--pink-soft); color: var(--pink-strong); font-size: 0.78rem; font-weight: 650; }
+.qz-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.qz-link { max-width: 100%; text-align: left; }
+.qz-link span { min-width: 0; overflow-wrap: anywhere; }
+.qz-why {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border-left: 4px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+  animation: qz-enter 0.3s var(--ease);
+}
+.qz-why.is-low { border-left-color: var(--warn); }
+.qz-why-note { margin: 0; font-size: 0.82rem; color: var(--text-2); }
+.qz-why.is-low .qz-why-note { color: var(--warn); font-weight: 600; }
+.qz-why-title { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent-strong); }
+.qz-why .md p:last-child { margin-bottom: 0; }
+.qz-gap-field.is-mono::after, .qz-gap-input.is-mono, .qz-gap-fill.is-mono, .is-mono { font-family: var(--font-mono); letter-spacing: 0; }
+.qz-gap-fill.is-mono { overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .qz-why { animation: none; } }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { TextWithCopy } from '../../../components/CopyChip'
 import type { GapQuestion } from '../../../types'
 import { gradeGap, isNumericGap } from '../engine'
 import '../quiz.css'
@@ -24,6 +25,8 @@ const finePointer = () => typeof window !== 'undefined' && !!window.matchMedia?.
 export function GapQuestionView({ question, text, revealed, onChange, onSubmit }: Props) {
   const ref = useRef<HTMLInputElement>(null)
   const numeric = isNumericGap(question)
+  const exact = !!question.exact // hashes, codes: monospace, no keyboard help
+  const mono = exact ? ' is-mono' : ''
   const editable = !!onChange && !revealed
 
   useEffect(() => {
@@ -69,10 +72,10 @@ export function GapQuestionView({ question, text, revealed, onChange, onSubmit }
   if (editable) {
     // the wrapper's hidden copy of the text sizes the field (grows with what is typed)
     gap = (
-      <span className="qz-gap-field" data-value={text || '…'}>
+      <span className={`qz-gap-field${mono}`} data-value={text || '…'}>
         <input
           ref={ref}
-          className="qz-gap-input"
+          className={`qz-gap-input${mono}`}
           type="text"
           name="gap-answer"
           value={text}
@@ -80,7 +83,7 @@ export function GapQuestionView({ question, text, revealed, onChange, onSubmit }
           onKeyDown={onKeyDown}
           onFocus={onFocus}
           placeholder="…"
-          aria-label={numeric ? 'Пропущений номер' : 'Пропущене слово'}
+          aria-label={numeric ? 'Пропущений номер' : exact ? 'Точне значення' : 'Пропущене слово'}
           inputMode={numeric ? 'numeric' : 'text'}
           enterKeyHint="done"
           autoComplete="off"
@@ -92,19 +95,19 @@ export function GapQuestionView({ question, text, revealed, onChange, onSubmit }
       </span>
     )
   } else if (g?.correct) {
-    gap = <span className="qz-gap-fill is-ok">{typed}</span>
+    gap = <span className={`qz-gap-fill is-ok${mono}`}>{typed}</span>
   } else {
     // wrong / unanswered (the status chip says so); before the reveal (answer on demand) only "wrong" is shown
     gap = (
       <>
         {typed ? (
-          <span className="qz-gap-fill is-bad">
+          <span className={`qz-gap-fill is-bad${mono}`}>
             <s>{typed}</s>
           </span>
         ) : (
           !revealed && <span className="qz-gap-fill is-empty">…</span>
         )}
-        {revealed && <span className="qz-gap-fill is-answer">{question.answers[0]}</span>}
+        {revealed && <span className={`qz-gap-fill is-answer${mono}`}>{question.answers[0]}</span>}
       </>
     )
   }
@@ -112,13 +115,17 @@ export function GapQuestionView({ question, text, revealed, onChange, onSubmit }
   return (
     <div className="qz-gap">
       <p className="qz-gap-sentence">
-        {question.before && <>{question.before} </>}
+        {question.before && (
+          <>
+            <TextWithCopy text={question.before} />{' '}
+          </>
+        )}
         {gap}
-        {question.after && (/^[.,;:!?»)]/.test(question.after) ? question.after : <> {question.after}</>)}
+        {question.after && (/^[.,;:!?»)]/.test(question.after) ? <TextWithCopy text={question.after} /> : <> <TextWithCopy text={question.after} /></>)}
       </p>
       {revealed && g && !g.correct && (
         <div className="qz-match-fix">
-          <span className="qz-match-fix-label">Правильно:</span> {question.answers[0]}
+          <span className="qz-match-fix-label">Правильно:</span> <span className={mono.trim() || undefined}>{question.answers[0]}</span>
           {question.answers.length > 1 && (
             <span className="muted small"> · також приймається: {question.answers.slice(1).join(', ')}</span>
           )}

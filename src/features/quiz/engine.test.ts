@@ -227,6 +227,7 @@ describe('selectQuestions', () => {
 describe('review queue', () => {
   const content: ContentIndex = {
     subjects: [],
+    guides: [],
     sets: [{ id: 's', subjectId: 'x', title: 'T', source: '', questions: [multi, match] }],
     glossaries: [
       {
@@ -538,6 +539,21 @@ describe('gap', () => {
     expect(normalizeGap('Північно – Атлантичний')).toBe('північно-атлантичний')
     expect(normalizeGap('Венеціанська    комісія')).toBe('венеціанська комісія')
     expect(normalizeGap('OБСЄ')).toBe(normalizeGap('ОБСЄ')) // Latin O typed by mistake
+  })
+
+  it('exact gaps (hashes): only trim + case, no folding, digits or typo tolerance', () => {
+    const hash = gap(['6e0d7'], { exact: true })
+    expect(gradeGap(hash, ' 6E0D7 ')).toMatchObject({ correct: true, expected: '6e0d7' })
+    expect(gradeGap(hash, '6e0d7').typo).toBeUndefined()
+    expect(gradeGap(hash, '6e0d8').correct).toBe(false) // 1 edit: a typo elsewhere, wrong here
+    expect(gradeGap(hash, '6e0d').correct).toBe(false)
+    expect(gradeGap(hash, '6е0d7').correct).toBe(false) // Cyrillic е is not folded
+    expect(gradeGap(hash, '').correct).toBe(false)
+    const digits = gap(['00123'], { exact: true })
+    expect(isNumericGap(digits)).toBe(false)
+    expect(gradeGap(digits, '123').correct).toBe(false) // no digit extraction / zero stripping
+    expect(gradeGap(digits, 'ст. 00123').correct).toBe(false)
+    expect(gradeGap(gap(['806577']), 'блок 806577').correct).toBe(true) // not exact: numeric rule still applies
   })
 
   it('accepts exact answers after normalisation, returns the matched answer', () => {

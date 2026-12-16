@@ -18,6 +18,7 @@
 //   /<subject>/<glossary>/kartky           flashcards            ?rozdil=<section name>
 //   /<subject>/<glossary>/test             "guess the term" quiz ?rozdil=<section name>
 //   /<subject>/<glossary>/povtorennia      review of one glossary
+//   /<subject>/<guide>                     instruction page      /tsyfrovizatsiia/instruktsiia-blokchein
 //   /povtorennia                           review of everything
 //   /rezultat/<attemptId>                  one finished attempt
 //   /svii-test                             "Свій тест" builder
@@ -32,6 +33,7 @@ import { useParams } from 'react-router-dom'
 import {
   findSubjectItem,
   getGlossary,
+  getGuide,
   getSet,
   getSubject,
   getSubjectBySlug,
@@ -78,9 +80,9 @@ function withQuery(path: string, query: Record<string, string | undefined>): str
 
 const subjectPath = (s: Subject) => `/${slugOf(s)}`
 
-/** "/<subject>/<item>" for a set or glossary id, or null if it no longer exists. */
-function itemPath(setOrGlossaryId: string): string | null {
-  const item = getSet(setOrGlossaryId) ?? getGlossary(setOrGlossaryId)
+/** "/<subject>/<item>" for a set, glossary or guide id, or null if it no longer exists. */
+function itemPath(itemId: string): string | null {
+  const item = getSet(itemId) ?? getGlossary(itemId) ?? getGuide(itemId)
   const subject = item && getSubject(item.subjectId)
   return item && subject ? `${subjectPath(subject)}/${slugOf(item)}` : null
 }
@@ -105,6 +107,8 @@ export const routes = {
   },
   set: (setId: string) => itemPath(setId) ?? LIBRARY,
   glossary: (glossaryId: string) => itemPath(glossaryId) ?? LIBRARY,
+  /** Instruction page (Markdown guide). */
+  guide: (guideId: string) => itemPath(guideId) ?? LIBRARY,
   practice: (setId: string, q: PracticeQuery = {}) => {
     const base = itemPath(setId)
     if (!base) return LIBRARY
@@ -174,7 +178,7 @@ export function useRouteSubject(): Subject | undefined {
   return slug ? getSubjectBySlug(slug) : undefined
 }
 
-/** Set or glossary of the current /<subject>/<item>/… route. */
+/** Set, glossary or guide of the current /<subject>/<item>/… route. */
 export function useRouteItem(): SubjectItem | undefined {
   const params = useParams()
   return resolveItem(params[PARAM.subject], params[PARAM.item])
@@ -196,7 +200,7 @@ export function useRouteGlossary(): Glossary | undefined {
 export function useReviewScope(): string | null {
   const item = useRouteItem()
   if (!item) return null
-  return item.kind === 'set' ? item.set.id : item.glossary.id
+  return item.kind === 'set' ? item.set.id : item.kind === 'glossary' ? item.glossary.id : null
 }
 
 // ───────────────────────── old #/ links ─────────────────────────

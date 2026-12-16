@@ -20,6 +20,7 @@ import { digitIndex, useAttemptSaver, useHotkeys } from '../hooks'
 import type { SessionConfig } from '../session'
 import { Feedback } from './Feedback'
 import { ItemBody, promptOf } from './ItemBody'
+import { Explanation, extrasOf } from './QuestionExtras'
 import { QuestionShell } from './QuestionShell'
 import { StarButton } from './StarButton'
 import { Timer } from './Timer'
@@ -31,6 +32,8 @@ interface Props {
   setId: string | null
   title: string
   badge?: ReactNode
+  /** Extra chips next to the title (e.g. «неперевірено»). */
+  titleExtra?: ReactNode
   exitTo: string
   config: SessionConfig
   /** Stored on the attempt (the result page shows it as "Режим: …"). */
@@ -52,7 +55,7 @@ type Phase = 'answer' | 'retry' | 'hidden' | 'revealed'
  * the end (or "Завершити") saves the attempt. Shared by practice,
  * review, the terms quiz and "Свій тест".
  */
-export function InstantRun({ items, mode, setId, title, badge, exitTo, config, attemptConfig }: Props) {
+export function InstantRun({ items, mode, setId, title, badge, titleExtra, exitTo, config, attemptConfig }: Props) {
   const [logs, setLogs] = useState<AnswerLog[]>([])
   const [pending, setPending] = useState<AnswerLog | null>(null) // first try while retrying
   const progressLogs = pending ? [...logs, pending] : logs
@@ -178,6 +181,7 @@ export function InstantRun({ items, mode, setId, title, badge, exitTo, config, a
         <div className="qz-run-title">
           <h1 className="qz-title">{title}</h1>
           {badge}
+          {titleExtra}
         </div>
         <button type="button" className="btn btn-ghost btn-sm" onClick={finishNow}>
           Завершити
@@ -214,6 +218,8 @@ export function InstantRun({ items, mode, setId, title, badge, exitTo, config, a
         prompt={prompt}
         hint={hint}
         promptSmall={small}
+        extras={extrasOf(item)}
+        after={instant && phase === 'revealed' ? <Explanation question={extrasOf(item)} /> : undefined}
         footer={
           <>
             {phase === 'retry' && (

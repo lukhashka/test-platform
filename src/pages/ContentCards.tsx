@@ -3,12 +3,13 @@ import { Icon } from '../components/Icon'
 import { MasteryBar } from '../components/MasteryBar'
 import { ScoreText } from '../components/ScoreText'
 import { SubjectChip } from '../components/SubjectChip'
+import { UnverifiedChip } from '../components/UnverifiedChip'
 import { count, percent } from '../components/format'
 import { getSubject } from '../content'
 import { routes } from '../lib/routes'
 import { glossaryItemIds, lastAttemptFor, mastery, masteryShare, setItemIds } from '../lib/stats'
 import { useProgress } from '../lib/store'
-import type { Glossary, TestSet } from '../types'
+import type { Glossary, Guide, TestSet } from '../types'
 
 /** Library / subject-page card of a test set. `showSubject` adds the "⚖️ Господарське право" chip. */
 export function SetCard({ set, showSubject }: { set: TestSet; showSubject?: boolean }) {
@@ -23,7 +24,10 @@ export function SetCard({ set, showSubject }: { set: TestSet; showSubject?: bool
         <span className="pg-lib-kind">Тест</span>
       </span>
       <h3>
-        {set.title}
+        <span className="pg-lib-title">
+          {set.title}
+          {set.unverified && <UnverifiedChip />}
+        </span>
         <Icon name="chevronRight" />
       </h3>
       <div className="pg-link-meta">
@@ -36,6 +40,24 @@ export function SetCard({ set, showSubject }: { set: TestSet; showSubject?: bool
         )}
       </div>
       <MasteryBar mastery={m} />
+    </Link>
+  )
+}
+
+/** Library / subject-page card of an instruction page. */
+export function GuideCard({ guide, showSubject }: { guide: Guide; showSubject?: boolean }) {
+  const subject = showSubject ? getSubject(guide.subjectId) : undefined
+  return (
+    <Link to={routes.guide(guide.id)} className="card pg-lib-card pg-guide-card">
+      <span className="pg-lib-top">
+        {subject && <SubjectChip subject={subject} link={false} />}
+        <span className="pg-lib-kind">Інструкція</span>
+      </span>
+      <h3>
+        <span className="pg-lib-title">{`📘 ${guide.title}`}</span>
+        <Icon name="chevronRight" />
+      </h3>
+      {guide.summary && <p className="pg-guide-summary">{guide.summary}</p>}
     </Link>
   )
 }

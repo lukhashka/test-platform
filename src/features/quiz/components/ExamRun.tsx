@@ -8,6 +8,7 @@ import type { SessionConfig } from '../session'
 import { BottomSheet } from './BottomSheet'
 import { ExamGrid } from './ExamGrid'
 import { ItemBody, promptOf } from './ItemBody'
+import { extrasOf } from './QuestionExtras'
 import { QuestionShell } from './QuestionShell'
 import { StarButton } from './StarButton'
 import { Timer } from './Timer'
@@ -157,6 +158,7 @@ export function ExamRun({ title, setId, exitTo, items, config, attemptConfig, ba
         prompt={prompt}
         hint={hint}
         promptSmall={small}
+        extras={extrasOf(item)}
         footer={
           oneWay ? (
             isLast ? (

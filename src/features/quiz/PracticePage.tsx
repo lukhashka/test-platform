@@ -9,6 +9,7 @@ import { SOURCE_LABELS, attemptConfigOf, buildQuestionItems, questionPool, sessi
 import { EmptyState, MissingContent } from './components/EmptyState'
 import { InstantRun } from './components/InstantRun'
 import { SessionSetup } from './components/SessionSetup'
+import { UnverifiedChip } from '../../components/UnverifiedChip'
 import './quiz.css'
 
 export function PracticePage() {
@@ -84,6 +85,7 @@ function PracticeSession({ set }: { set: TestSet }) {
       setId={set.id}
       title={set.title}
       badge={<span className="chip">{label}</span>}
+      titleExtra={set.unverified ? <UnverifiedChip /> : undefined}
       exitTo={routes.set(set.id)}
       config={config}
       attemptConfig={attemptConfigOf(config, 'practice')}

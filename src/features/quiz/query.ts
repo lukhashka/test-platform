@@ -43,7 +43,7 @@ export function useQuizGlossary(): Glossary | undefined {
 export function useReviewScopeId(): string | null {
   const item = useRouteItem()
   const [params] = useSearchParams()
-  if (item) return item.kind === 'set' ? item.set.id : item.glossary.id
+  if (item) return item.kind === 'set' ? item.set.id : item.kind === 'glossary' ? item.glossary.id : null
   return params.get('set')
 }
 

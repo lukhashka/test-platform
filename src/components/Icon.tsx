@@ -117,6 +117,13 @@ const ICONS = {
   plus: <path d="M12 5v14M5 12h14" />,
   heart: <path d="M12 20s-7-4.4-9-9a5 5 0 0 1 9-5 5 5 0 0 1 9 5c-2 4.6-9 9-9 9z" />,
   bookmark: <path d="M6 3h12v18l-6-4-6 4z" />,
+  copy: (
+    <>
+      <rect x="9" y="9" width="12" height="12" rx="2" />
+      <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
+    </>
+  ),
+  external: <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />,
 } satisfies Record<string, ReactNode>
 
 export type IconName = keyof typeof ICONS

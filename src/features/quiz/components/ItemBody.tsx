@@ -9,6 +9,7 @@ import { TermQuestionView } from './TermQuestionView'
 /** Hint chip for a gap; with hints on, a multi-word answer says how many words. */
 function gapHint(item: Extract<SessionItem, { type: 'gap' }>, showHintCount: boolean): string {
   if (isNumericGap(item.question)) return 'Впиши номер'
+  if (item.question.exact) return 'Впиши точно, як у джерелі'
   const words = (item.question.answers[0] ?? '').trim().split(/\s+/).length
   if (words < 2) return 'Впиши пропущене слово'
   return showHintCount ? `Впиши пропущені слова · ${words}` : 'Впиши пропущене'

@@ -9,6 +9,7 @@ import { parseGlossary } from './lib/parse-glossary.mjs'
 import { detectKind } from './lib/detect.mjs'
 import { validateManifest, dateFromFileName } from './lib/manifest.mjs'
 import { buildContent, toJson } from './lib/build.mjs'
+import { parseJsonSet } from './lib/parse-json.mjs'
 import { classifyColor } from './lib/util.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -246,24 +247,29 @@ describe('full build from sources/manifest.json', () => {
   const exists = (rel) => fs.existsSync(path.join(ROOT, 'sources', rel))
   const result = buildContent(manifest, read, { exists })
 
-  it('succeeds and produces subjects + 5 sets + 1 glossary', () => {
+  it('succeeds and produces one file per manifest entry + subjects.json', () => {
     expect(result.manifestIssues.filter((i) => i.level === 'error')).toEqual([])
     expect(result.ok).toBe(true)
-    expect([...result.files.keys()].sort()).toEqual([
-      'glossary.hp-terms.json',
-      'set.hp-level-2.json',
-      'set.hp-level-3.json',
-      'set.mzpl-level-2.json',
-      'set.mzpl-level-3.json',
-      'set.tsyfr-level-1.json',
-      'subjects.json',
-    ])
-    expect(result.files.get('subjects.json')).toEqual([
+    // .md → guide page; hp-terms is the only glossary; everything else is a test set
+    const expected = manifest.subjects
+      .flatMap((s) => s.files)
+      .map((f) => `${/\.md$/i.test(f.file) ? 'guide' : f.id === 'hp-terms' ? 'glossary' : 'set'}.${f.id}.json`)
+    expect([...result.files.keys()].sort()).toEqual([...expected, 'subjects.json'].sort())
+    for (const name of ['glossary.hp-terms.json', 'set.hp-level-2.json', 'set.hp-level-3.json', 'set.mzpl-level-2.json', 'set.mzpl-level-3.json', 'set.tsyfr-level-1.json', 'set.tsyfr-level-2.json'])
+      expect(result.files.has(name), name).toBe(true)
+    const subjects = result.files.get('subjects.json')
+    // subjects without guides keep the exact old shape (no "guideIds" key)
+    expect(subjects.slice(0, 2)).toEqual([
       { id: 'hospodarske-pravo', slug: 'hospodarske-pravo', title: 'Господарське право', emoji: '⚖️', setIds: ['hp-level-2', 'hp-level-3'], glossaryIds: ['hp-terms'] },
       { id: 'mzpl', slug: 'mzpl', title: 'Міжнародний захист прав людини', emoji: '🌍', setIds: ['mzpl-level-2', 'mzpl-level-3'], glossaryIds: [] },
-      { id: 'tsyfrovizatsiia', slug: 'tsyfrovizatsiia', title: 'Цифровізація юридичної діяльності', emoji: '💻', setIds: ['tsyfr-level-1'], glossaryIds: [] },
     ])
+    expect(subjects[2]).toMatchObject({ id: 'tsyfrovizatsiia', slug: 'tsyfrovizatsiia', title: 'Цифровізація юридичної діяльності', emoji: '💻', glossaryIds: [] })
+    expect(subjects[2].setIds.slice(0, 2)).toEqual(['tsyfr-level-1', 'tsyfr-level-2'])
     expect(result.files.get('set.tsyfr-level-1.json').questions).toHaveLength(60)
+    const keyed = result.files.get('set.tsyfr-level-2.json')
+    expect(keyed.unverified).toBe(true)
+    expect(keyed.questions).toHaveLength(20)
+    expect(keyed.questions.every((q) => q.explanation && q.confidence)).toBe(true)
     expect(result.files.get('set.mzpl-level-2.json')).toMatchObject({ id: 'mzpl-level-2', slug: 'testy-2-riven', subjectId: 'mzpl', level: 2 })
     expect(result.files.get('set.mzpl-level-2.json').date).toBeUndefined()
     const s2 = result.files.get('set.hp-level-2.json')
@@ -451,5 +457,180 @@ describe('manifest validation', () => {
     expect(dateFromFileName('Тести 11.11.2024.docx')).toBe('2024-11-11')
     expect(dateFromFileName('tests-2024-11-14.docx')).toBe('2024-11-14')
     expect(dateFromFileName('tests-level-2.docx')).toBeUndefined()
+  })
+})
+
+// ───────────────────────── guide pages (.md) ─────────────────────────
+
+describe('guide pages (.md entries)', () => {
+  const L3_BYTES = fs.readFileSync(path.join(SRC, 'tests-level-3.docx'))
+  const MD = '﻿# Як шукати\r\n\r\nВступ **жирно**.\r\n\r\n```\r\n# not a heading\r\n```\r\n\r\n## Крок 1\r\n\r\nТекст\r\n\r\n\r\n'
+  const mk = (guide = {}) => ({
+    subjects: [
+      {
+        id: 'x',
+        title: 'X',
+        emoji: '💻',
+        files: [
+          { file: 't.docx', id: 'x-set', slug: 'testy', title: 'T' },
+          { file: 'g.md', id: 'x-guide', slug: 'instruktsiia', title: 'Інструкція', summary: ' Коротко ', practice: ['x-set'], ...guide },
+        ],
+      },
+      { id: 'y', title: 'Y', files: [{ file: 't.docx', id: 'y-set', title: 'T' }] },
+    ],
+  })
+  const read = (md = MD) => (rel) => (rel.endsWith('.md') ? (typeof md === 'string' ? Buffer.from(md, 'utf8') : md) : L3_BYTES)
+
+  it('becomes guide.<id>.json with normalised markdown; only its subject gets guideIds', () => {
+    const r = buildContent(mk(), read())
+    expect(r.ok).toBe(true)
+    expect(r.files.get('guide.x-guide.json')).toEqual({
+      id: 'x-guide',
+      slug: 'instruktsiia',
+      subjectId: 'x',
+      title: 'Інструкція',
+      summary: 'Коротко',
+      markdown: '# Як шукати\n\nВступ **жирно**.\n\n```\n# not a heading\n```\n\n## Крок 1\n\nТекст',
+      practiceSetIds: ['x-set'],
+    })
+    const [x, y] = r.files.get('subjects.json')
+    expect(x).toEqual({ id: 'x', slug: 'x', title: 'X', emoji: '💻', setIds: ['x-set'], glossaryIds: [], guideIds: ['x-guide'] })
+    expect(Object.keys(y)).toEqual(['id', 'slug', 'title', 'emoji', 'setIds', 'glossaryIds']) // no guideIds key
+    const entry = r.report.find((e) => e.id === 'x-guide')
+    expect(entry.kind).toBe('guide')
+    expect(entry.parsed.headings).toEqual(['Як шукати', 'Крок 1']) // fenced "# not a heading" skipped
+    expect(entry.detail).toMatch(/2 headings → practice: x-set/)
+  })
+
+  it('optional fields stay out of the JSON when absent', () => {
+    const r = buildContent(mk({ summary: undefined, practice: undefined }), read())
+    expect(Object.keys(r.files.get('guide.x-guide.json'))).toEqual(['id', 'slug', 'subjectId', 'title', 'markdown'])
+  })
+
+  it('errors on unknown practice ids, empty files and invalid UTF-8', () => {
+    const unknown = buildContent(mk({ practice: ['x-set', 'nope'] }), read())
+    expect(unknown.ok).toBe(false)
+    expect(unknown.report.find((e) => e.id === 'x-guide').issues.errors[0].message).toMatch(/"nope" is not a test set id/)
+    expect(buildContent(mk(), read(' \n\n')).ok).toBe(false)
+    const bad = buildContent(mk(), read(Uint8Array.from([0x23, 0x20, 0xff, 0xfe])))
+    expect(bad.report.find((e) => e.id === 'x-guide').issues.errors[0].message).toMatch(/cannot read/)
+  })
+
+  it('manifest: kind by extension, guide-only keys, one URL space with sets', () => {
+    const msgs = (m) => validateManifest(m).map((i) => `${i.level}: ${i.message}`).join('\n')
+    expect(msgs(mk())).toBe('')
+    expect(msgs(mk({ kind: 'guide' }))).toBe('')
+    expect(msgs(mk({ kind: 'multi' }))).toMatch(/error: a \.md file is a guide page/)
+    expect(msgs(mk({ slug: 'testy' }))).toMatch(/error: duplicate slug "testy" in this subject \(sets, glossaries and guides/)
+    expect(msgs(mk({ practice: 'x-set' }))).toMatch(/error: "practice" must be an array/)
+    expect(msgs(mk({ summary: '' }))).toMatch(/error: "summary" must be a non-empty string/)
+    expect(msgs(mk({ expect: 3 }))).toMatch(/warning: "expect" is ignored for guides/)
+    const docxGuide = { subjects: [{ id: 'z', title: 'Z', files: [{ file: 'a.docx', id: 'z-a', title: 'A', kind: 'guide', summary: 'S' }] }] }
+    expect(msgs(docxGuide)).toMatch(/error: "kind": "guide" needs a \.md file/)
+    expect(msgs(docxGuide)).toMatch(/warning: "summary"\/"practice" are only used for guides/)
+  })
+})
+
+// ───────────────────────── hand-written sets (.json) ─────────────────────────
+
+describe('hand-written test sets (.json entries)', () => {
+  const SET = {
+    $comment: 'ignored',
+    intro: 'Перший абзац.\n\nДругий абзац.',
+    unverified: true,
+    questions: [
+      {
+        kind: 'multi',
+        prompt: ' Оберіть дві правильні ',
+        choices: [
+          { text: 'Так', correct: true },
+          { text: 'Ні', correct: false },
+          { text: 'Мабуть', correct: true },
+        ],
+        explanation: 'Бо так.',
+        confidence: 'medium',
+        badge: 'Від помічника',
+      },
+      {
+        kind: 'gap',
+        prompt: 'Впишіть перші 5 символів хешу',
+        before: 'Хеш транзакції починається з',
+        answers: ['6e0d7'],
+        exact: true,
+        links: [{ label: 'Відкрити в оглядачі', href: 'https://mempool.space/tx/abc' }],
+      },
+      { kind: 'gap', prompt: 'Номер блоку', answers: ['806577'] },
+    ],
+  }
+  const mk = (file = 's.json') => ({ subjects: [{ id: 'x', title: 'X', files: [{ file, id: 'x-hand', slug: 'testy-3-riven', title: 'Т', level: 3, expect: 3 }] }] })
+  const read = (value) => () => Buffer.from(typeof value === 'string' ? value : JSON.stringify(value), 'utf8')
+
+  it('becomes set.<id>.json with ids, numbers, extras, intro and unverified', () => {
+    const r = buildContent(mk(), read(SET))
+    expect(r.ok).toBe(true)
+    const set = r.files.get('set.x-hand.json')
+    expect(Object.keys(set)).toEqual(['id', 'slug', 'subjectId', 'title', 'level', 'source', 'unverified', 'intro', 'questions'])
+    expect(set).toMatchObject({ id: 'x-hand', slug: 'testy-3-riven', level: 3, source: 's.json', unverified: true, intro: 'Перший абзац.\n\nДругий абзац.' })
+    const [m, g, n] = set.questions
+    expect(m).toEqual({
+      id: m.id,
+      kind: 'multi',
+      number: 1,
+      prompt: 'Оберіть дві правильні',
+      expectedCount: 2,
+      choices: [
+        { id: 'a', text: 'Так', correct: true },
+        { id: 'b', text: 'Ні', correct: false },
+        { id: 'c', text: 'Мабуть', correct: true },
+      ],
+      explanation: 'Бо так.',
+      confidence: 'medium',
+      badge: 'Від помічника',
+    })
+    expect(m.id).toMatch(/^q_[0-9a-f]{10}$/)
+    expect(g).toMatchObject({ kind: 'gap', number: 2, before: 'Хеш транзакції починається з', after: '', answers: ['6e0d7'], exact: true })
+    expect(g.links).toEqual([{ label: 'Відкрити в оглядачі', href: 'https://mempool.space/tx/abc' }])
+    expect(n.exact).toBeUndefined()
+    expect(r.report[0].kind).toBe('set')
+  })
+
+  it('ids are content hashes: stable, independent of choice order', () => {
+    const a = parseJsonSet(JSON.stringify(SET)).questions
+    const reordered = structuredClone(SET)
+    reordered.questions[0].choices.reverse()
+    expect(parseJsonSet(JSON.stringify(reordered)).questions[0].id).toBe(a[0].id)
+    expect(parseJsonSet(JSON.stringify(SET)).questions.map((q) => q.id)).toEqual(a.map((q) => q.id))
+  })
+
+  it('errors: unknown kind, no correct choice, empty answers, bad link, expectedCount mismatch, bad JSON', () => {
+    const errs = (questions) => parseJsonSet(JSON.stringify({ questions })).issues.errors.map((e) => `${e.where}: ${e.message}`).join('\n')
+    expect(errs([{ kind: 'match', prompt: 'P' }])).toMatch(/Q1: "kind" must be "multi" or "gap"/)
+    expect(errs([{ kind: 'multi', prompt: 'P', choices: [{ text: 'a', correct: false }, { text: 'b', correct: false }] }])).toMatch(/no correct choice/)
+    expect(errs([{ kind: 'gap', prompt: 'P', answers: [] }])).toMatch(/"answers" must be a non-empty array/)
+    expect(errs([{ kind: 'gap', prompt: 'P', answers: [' '] }])).toMatch(/"answers" must be a non-empty array/)
+    expect(errs([{ kind: 'gap', prompt: 'P', answers: ['x'], links: [{ label: 'L', href: 'http://example.com' }] }])).toMatch(/links\[0\] must be/)
+    expect(errs([{ kind: 'gap', prompt: 'P', answers: ['x'], links: [{ label: 'L', href: 'javascript:alert(1)' }] }])).toMatch(/links\[0\]/)
+    expect(errs([{ kind: 'gap', prompt: 'P', answers: ['x'], confidence: 'sure' }])).toMatch(/"confidence" must be one of/)
+    expect(errs([{ kind: 'multi', prompt: 'P', expectedCount: 2, choices: [{ text: 'a', correct: true }, { text: 'b', correct: false }] }])).toMatch(/"expectedCount" is 2/)
+    expect(parseJsonSet('{ nope').issues.errors[0].message).toMatch(/not valid JSON/)
+    expect(buildContent(mk(), read({ questions: [{ kind: 'gap', prompt: 'P', answers: [] }] })).ok).toBe(false)
+  })
+
+  it('warns on unknown keys; "expect" from the manifest is checked', () => {
+    const r = parseJsonSet(JSON.stringify({ questoins: [], questions: [{ kind: 'gap', prompt: 'P', answers: ['x'], answer: 'x' }] }))
+    expect(r.issues.warnings.map((w) => w.message).join('\n')).toMatch(/unknown key "questoins"[\s\S]*unknown key "answer"/)
+    const short = buildContent(mk(), read({ questions: [{ kind: 'gap', prompt: 'P', answers: ['x'] }] }))
+    expect(short.report[0].issues.errors[0].message).toMatch(/expected 3 questions/)
+  })
+
+  it('manifest: kind "set" by extension', () => {
+    const msgs = (m) => validateManifest(m).map((i) => `${i.level}: ${i.message}`).join('\n')
+    expect(msgs(mk())).toBe('')
+    const withKind = mk()
+    withKind.subjects[0].files[0].kind = 'multi'
+    expect(msgs(withKind)).toMatch(/a \.json file is a hand-written test set/)
+    withKind.subjects[0].files[0].kind = 'set'
+    expect(msgs(withKind)).toBe('')
+    expect(msgs({ subjects: [{ id: 'z', title: 'Z', files: [{ file: 'a.docx', id: 'z-a', title: 'A', kind: 'set' }] }] })).toMatch(/"kind": "set" needs a \.json file/)
   })
 })

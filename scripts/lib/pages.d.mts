@@ -14,4 +14,4 @@ export const HOME_TITLE: string
 export const SEG: Record<string, string>
 export function count(n: number, one: string, few: string, many: string): string
 export function pageTitle(parts: string[]): string
-export function listPages(content: Pick<ContentIndex, 'subjects' | 'sets' | 'glossaries'>): StaticPage[]
+export function listPages(content: Pick<ContentIndex, 'subjects' | 'sets' | 'glossaries'> & Partial<Pick<ContentIndex, 'guides'>>): StaticPage[]

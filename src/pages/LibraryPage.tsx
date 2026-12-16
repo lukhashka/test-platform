@@ -2,12 +2,12 @@ import { Link } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
 import { Icon } from '../components/Icon'
 import { count, percent } from '../components/format'
-import { content, getGlossary, getSet } from '../content'
+import { content, getGlossary, getGuide, getSet } from '../content'
 import { routes } from '../lib/routes'
 import { mastery, masteryShare, subjectItemIds } from '../lib/stats'
 import { useProgress } from '../lib/store'
 import type { Subject } from '../types'
-import { GlossaryCard, SetCard } from './ContentCards'
+import { GlossaryCard, GuideCard, SetCard } from './ContentCards'
 
 export function LibraryPage() {
   return (
@@ -36,6 +36,7 @@ function SubjectSection({ subject }: { subject: Subject }) {
   const { cards } = useProgress()
   const sets = subject.setIds.map(getSet).filter((s) => s !== undefined)
   const glossaries = subject.glossaryIds.map(getGlossary).filter((g) => g !== undefined)
+  const guides = (subject.guideIds ?? []).map(getGuide).filter((g) => g !== undefined)
   const m = mastery(cards, subjectItemIds(subject, content.sets, content.glossaries))
   const headingId = `subject-${subject.id}`
   return (
@@ -48,13 +49,17 @@ function SubjectSection({ subject }: { subject: Subject }) {
           <h2 id={headingId}>{subject.title}</h2>
           <span className="muted small">
             {count(sets.length, 'тест', 'тести', 'тестів')}
-            {glossaries.length > 0 && ` · ${count(glossaries.length, 'словник', 'словники', 'словників')}`} · вивчено{' '}
+            {glossaries.length > 0 && ` · ${count(glossaries.length, 'словник', 'словники', 'словників')}`}
+            {guides.length > 0 && ` · ${count(guides.length, 'інструкція', 'інструкції', 'інструкцій')}`} · вивчено{' '}
             {percent(masteryShare(m))}
           </span>
         </span>
         <Icon name="chevronRight" />
       </Link>
       <div className="pg-lib-grid">
+        {guides.map((g) => (
+          <GuideCard key={g.id} guide={g} showSubject />
+        ))}
         {sets.map((s) => (
           <SetCard key={s.id} set={s} showSubject />
         ))}

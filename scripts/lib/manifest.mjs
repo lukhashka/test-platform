@@ -20,6 +20,19 @@
 //           "overrides": [                    // optional, rare: documented fix of a source inconsistency
 //             { "number": 5, "expectedCount": 3, "reason": "hint says дві, but 3 options are green" }
 //           ]                                 // ("prompt": "text piece" disambiguates duplicate numbers)
+//         },
+//         {
+//           "file": "blockchain-guide.md",    // a .md file is an instruction page (kind "guide", by extension)
+//           "id": "tsyfr-blockchain-guide",   // → guide.tsyfr-blockchain-guide.json
+//           "slug": "instruktsiia-blokchein",
+//           "title": "Як шукати в блокчейні: інструкція",
+//           "summary": "One line for the cards", // optional, guides only
+//           "practice": ["tsyfr-level-3"]     // optional, guides only: test set ids it trains for
+//         },
+//         {
+//           "file": "tests-level-3.json",     // a .json file is a hand-written test set (kind "set", by
+//           "id": "tsyfr-level-3",            // extension; format in scripts/lib/parse-json.mjs)
+//           "title": "Тести · ІІІ рівень"
 //         }
 //       ]
 //     }
@@ -31,7 +44,19 @@ import { KINDS } from './detect.mjs'
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const SUBJECT_KEYS = ['id', 'slug', 'title', 'emoji', 'files']
-const FILE_KEYS = ['file', 'id', 'slug', 'kind', 'title', 'level', 'date', 'expect', 'overrides']
+const FILE_KEYS = ['file', 'id', 'slug', 'kind', 'title', 'level', 'date', 'expect', 'overrides', 'answerKey', 'summary', 'practice']
+
+/** Kind of a manifest file entry whose `file` is Markdown: an instruction page (src/types.ts Guide). */
+export const GUIDE_KIND = 'guide'
+
+/** True for a guide entry (a .md file; its kind is "guide" by extension). */
+export const isGuideFile = (f) => typeof f?.file === 'string' && /\.md$/i.test(f.file)
+
+/** Kind of a manifest file entry whose `file` is JSON: a hand-written test set (scripts/lib/parse-json.mjs). */
+export const JSON_SET_KIND = 'set'
+
+/** True for a hand-written test set entry (a .json file; kind "set" by extension). */
+export const isJsonSetFile = (f) => typeof f?.file === 'string' && /\.json$/i.test(f.file)
 const OVERRIDE_KEYS = ['number', 'prompt', 'expectedCount', 'reason']
 
 const isComment = (k) => k.startsWith('$') || k.startsWith('_')
@@ -86,7 +111,7 @@ export function validateManifest(m, opts = {}) {
       err(sw, '"files" must be an array (may be empty)')
       continue
     }
-    const itemSlugs = new Set() // sets and glossaries of one subject share /<subject>/<slug>
+    const itemSlugs = new Set() // sets, glossaries and guides of one subject share /<subject>/<slug>
     for (const [fi, f] of s.files.entries()) {
       const fw = `${sw}.files[${fi}]${f?.file ? ` (${f.file})` : ''}`
       if (!f || typeof f !== 'object') {
@@ -94,7 +119,10 @@ export function validateManifest(m, opts = {}) {
         continue
       }
       for (const k of Object.keys(f)) if (!FILE_KEYS.includes(k) && !isComment(k)) warn(fw, `unknown key "${k}" (typo?) — allowed: ${FILE_KEYS.join(', ')}`)
-      if (typeof f.file !== 'string' || !/\.docx$/i.test(f.file)) err(fw, '"file" must be a .docx file name')
+      const guide = isGuideFile(f)
+      const jsonSet = isJsonSetFile(f)
+      if (typeof f.file !== 'string' || !/\.(?:docx|md|json)$/i.test(f.file))
+        err(fw, '"file" must be a .docx file name (or .md for a guide page, .json for a hand-written test set)')
       else if (opts.exists && typeof s.id === 'string' && !opts.exists(`${s.id}/${f.file}`))
         err(fw, `file not found: sources/${s.id}/${f.file}`)
       if (typeof f.id !== 'string' || !SLUG_RE.test(f.id)) err(fw, '"id" must be a lowercase slug like "hp-level-4"')
@@ -103,16 +131,29 @@ export function validateManifest(m, opts = {}) {
       if (f.slug !== undefined && (typeof f.slug !== 'string' || !SLUG_RE.test(f.slug)))
         err(fw, `"slug" must be a URL slug like "testy-4-riven" (${SLUG_HINT})`)
       else if (typeof slugOf(f) === 'string' && SLUG_RE.test(slugOf(f))) {
-        if (itemSlugs.has(slugOf(f))) err(fw, `duplicate slug "${slugOf(f)}" in this subject (sets and glossaries share the URL space)`)
+        if (itemSlugs.has(slugOf(f))) err(fw, `duplicate slug "${slugOf(f)}" in this subject (sets, glossaries and guides share the URL space)`)
         else itemSlugs.add(slugOf(f))
       }
-      if (f.kind !== undefined && !KINDS.includes(f.kind)) err(fw, `"kind" must be one of ${KINDS.join(', ')} (or omitted to auto-detect)`)
+      if (guide) {
+        if (f.kind !== undefined && f.kind !== GUIDE_KIND) err(fw, `a .md file is a guide page: "kind" must be "${GUIDE_KIND}" or omitted`)
+        for (const k of ['level', 'date', 'expect', 'overrides', 'answerKey']) if (f[k] !== undefined) warn(fw, `"${k}" is ignored for guides`)
+      } else if (jsonSet) {
+        if (f.kind !== undefined && f.kind !== JSON_SET_KIND) err(fw, `a .json file is a hand-written test set: "kind" must be "${JSON_SET_KIND}" or omitted`)
+        for (const k of ['overrides', 'answerKey']) if (f[k] !== undefined) warn(fw, `"${k}" is ignored for hand-written (.json) sets`)
+      } else if (f.kind === GUIDE_KIND) err(fw, `"kind": "${GUIDE_KIND}" needs a .md file`)
+      else if (f.kind === JSON_SET_KIND) err(fw, `"kind": "${JSON_SET_KIND}" needs a .json file`)
+      else if (f.kind !== undefined && !KINDS.includes(f.kind)) err(fw, `"kind" must be one of ${KINDS.join(', ')} (or omitted to auto-detect)`)
+      if (f.summary !== undefined && (typeof f.summary !== 'string' || !f.summary.trim())) err(fw, '"summary" must be a non-empty string')
+      if (f.practice !== undefined && !(Array.isArray(f.practice) && f.practice.every((x) => typeof x === 'string' && SLUG_RE.test(x))))
+        err(fw, '"practice" must be an array of test set ids')
+      if (!guide && (f.summary !== undefined || f.practice !== undefined)) warn(fw, '"summary"/"practice" are only used for guides (.md files)')
       if (typeof f.title !== 'string' || !f.title.trim()) err(fw, '"title" is required')
       if (f.level !== undefined && !(Number.isInteger(f.level) && f.level > 0)) err(fw, '"level" must be a positive integer')
       if (f.date !== undefined && !(typeof f.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(f.date) && !isNaN(Date.parse(f.date))))
         err(fw, '"date" must be an ISO date "YYYY-MM-DD"')
       if (f.expect !== undefined && !(Number.isInteger(f.expect) && f.expect >= 0)) err(fw, '"expect" must be a non-negative integer')
       if (f.kind === 'glossary' && (f.level !== undefined || f.date !== undefined)) warn(fw, '"level"/"date" are ignored for glossaries')
+      if (f.answerKey !== undefined && !(typeof f.answerKey === 'string' && /\.json$/i.test(f.answerKey))) err(fw, '"answerKey" must be a .json file name next to the document')
       if (f.overrides !== undefined) {
         if (!Array.isArray(f.overrides)) err(fw, '"overrides" must be an array')
         else

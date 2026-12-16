@@ -81,6 +81,42 @@
           "title": "Тести · І рівень",
           "level": 1,
           "expect": 60
+        },
+        {
+          "file": "tests-level-2.docx",
+          "id": "tsyfr-level-2",
+          "slug": "testy-2-riven",
+          "title": "Тести · ІІ рівень",
+          "level": 2,
+          "expect": 20,
+          "answerKey": "tests-level-2.key.json"
+        },
+        {
+          "file": "tests-level-3.json",
+          "id": "tsyfr-level-3",
+          "slug": "testy-3-riven",
+          "title": "Тести · ІІІ рівень (пошук у блокчейні)",
+          "level": 3,
+          "expect": 10
+        },
+        {
+          "file": "blockchain-practice.json",
+          "id": "tsyfr-blockchain-practice",
+          "slug": "trenazher-blokchein",
+          "title": "Тренажер: пошук у блокчейні",
+          "level": 3,
+          "expect": 30
+        },
+        {
+          "file": "blockchain-guide.md",
+          "id": "tsyfr-blockchain-guide",
+          "slug": "instruktsiia-blokchein",
+          "title": "Як шукати в блокчейні: інструкція",
+          "summary": "Що таке адреса, транзакція, геш і блок; на якому сайті шукати; покроково для кожного типу задач ІІІ рівня; типові помилки.",
+          "practice": [
+            "tsyfr-level-3",
+            "tsyfr-blockchain-practice"
+          ]
         }
       ]
     }

@@ -1,6 +1,7 @@
 import { useDeferredValue, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
+import { Markdown } from '../components/Markdown'
 import { Icon, type IconName } from '../components/Icon'
 import { MasteryBar } from '../components/MasteryBar'
 import { StatusChip } from '../components/StatusChip'
@@ -13,6 +14,7 @@ import { itemAccuracy, mastery, masteryShare, newItemIds, setItemIds, wrongItemI
 import { routes, useRouteSet } from '../lib/routes'
 import { useProgress } from '../lib/store'
 import type { CardState, TestSet } from '../types'
+import { UnverifiedChip } from '../components/UnverifiedChip'
 import { questionSearchText, questionText } from './lookup'
 import { MissingContent } from './NotFoundPage'
 
@@ -39,11 +41,28 @@ export function SetView({ set }: { set: TestSet }) {
     <div className="pg">
       <header className="pg-head">
         {subject && <SubjectChip subject={subject} />}
-        <h1>{set.title}</h1>
+        <h1>
+          {set.title}
+          {set.unverified && <UnverifiedChip />}
+        </h1>
         <p>
           {count(ids.length, 'питання', 'питання', 'питань')} · вивчено {percent(masteryShare(m))}
         </p>
       </header>
+      {set.unverified && (
+        <div className="pg-callout pg-callout-warn" role="note">
+          <span aria-hidden="true">⚠️</span>
+          <p>
+            Відповіді в цьому наборі не з ключа викладача — їх склав помічник. Біля кожного питання є пояснення; де
+            впевненість низька, це позначено.
+          </p>
+        </div>
+      )}
+      {set.intro && (
+        <div className="card pg-set-intro">
+          <Markdown source={set.intro} compact />
+        </div>
+      )}
       <div className="card">
         <MasteryBar mastery={m} legend />
       </div>
