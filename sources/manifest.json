@@ -51,6 +51,14 @@
       "emoji": "🌍",
       "files": [
         {
+          "file": "zbirka-level-1.json",
+          "id": "mzpl-zbirka-1",
+          "slug": "testy-1-riven",
+          "title": "Тести · І рівень",
+          "level": 1,
+          "expect": 115
+        },
+        {
           "file": "tests-level-2.docx",
           "id": "mzpl-level-2",
           "slug": "testy-2-riven",
@@ -65,6 +73,22 @@
           "title": "Тести · ІІІ рівень",
           "level": 3,
           "expect": 15
+        },
+        {
+          "file": "zbirka-level-2.json",
+          "id": "mzpl-zbirka-2",
+          "slug": "zbirka-2-riven",
+          "title": "Збірка · ІІ рівень",
+          "level": 2,
+          "expect": 50
+        },
+        {
+          "file": "zbirka-level-3.json",
+          "id": "mzpl-zbirka-3",
+          "slug": "zbirka-3-riven",
+          "title": "Збірка · ІІІ рівень",
+          "level": 3,
+          "expect": 20
         }
       ]
     },

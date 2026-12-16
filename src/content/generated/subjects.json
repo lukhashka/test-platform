@@ -18,8 +18,11 @@
     "title": "Міжнародний захист прав людини",
     "emoji": "🌍",
     "setIds": [
+      "mzpl-zbirka-1",
       "mzpl-level-2",
-      "mzpl-level-3"
+      "mzpl-level-3",
+      "mzpl-zbirka-2",
+      "mzpl-zbirka-3"
     ],
     "glossaryIds": []
   },

@@ -261,7 +261,7 @@ describe('full build from sources/manifest.json', () => {
     // subjects without guides keep the exact old shape (no "guideIds" key)
     expect(subjects.slice(0, 2)).toEqual([
       { id: 'hospodarske-pravo', slug: 'hospodarske-pravo', title: 'Господарське право', emoji: '⚖️', setIds: ['hp-level-2', 'hp-level-3'], glossaryIds: ['hp-terms'] },
-      { id: 'mzpl', slug: 'mzpl', title: 'Міжнародний захист прав людини', emoji: '🌍', setIds: ['mzpl-level-2', 'mzpl-level-3'], glossaryIds: [] },
+      { id: 'mzpl', slug: 'mzpl', title: 'Міжнародний захист прав людини', emoji: '🌍', setIds: ['mzpl-zbirka-1', 'mzpl-level-2', 'mzpl-level-3', 'mzpl-zbirka-2', 'mzpl-zbirka-3'], glossaryIds: [] },
     ])
     expect(subjects[2]).toMatchObject({ id: 'tsyfrovizatsiia', slug: 'tsyfrovizatsiia', title: 'Цифровізація юридичної діяльності', emoji: '💻', glossaryIds: [] })
     expect(subjects[2].setIds.slice(0, 2)).toEqual(['tsyfr-level-1', 'tsyfr-level-2'])
@@ -604,7 +604,7 @@ describe('hand-written test sets (.json entries)', () => {
 
   it('errors: unknown kind, no correct choice, empty answers, bad link, expectedCount mismatch, bad JSON', () => {
     const errs = (questions) => parseJsonSet(JSON.stringify({ questions })).issues.errors.map((e) => `${e.where}: ${e.message}`).join('\n')
-    expect(errs([{ kind: 'match', prompt: 'P' }])).toMatch(/Q1: "kind" must be "multi" or "gap"/)
+    expect(errs([{ kind: 'table', prompt: 'P' }])).toMatch(/Q1: "kind" must be one of multi, gap, match, order/)
     expect(errs([{ kind: 'multi', prompt: 'P', choices: [{ text: 'a', correct: false }, { text: 'b', correct: false }] }])).toMatch(/no correct choice/)
     expect(errs([{ kind: 'gap', prompt: 'P', answers: [] }])).toMatch(/"answers" must be a non-empty array/)
     expect(errs([{ kind: 'gap', prompt: 'P', answers: [' '] }])).toMatch(/"answers" must be a non-empty array/)
@@ -632,5 +632,31 @@ describe('hand-written test sets (.json entries)', () => {
     withKind.subjects[0].files[0].kind = 'set'
     expect(msgs(withKind)).toBe('')
     expect(msgs({ subjects: [{ id: 'z', title: 'Z', files: [{ file: 'a.docx', id: 'z-a', title: 'A', kind: 'set' }] }] })).toMatch(/"kind": "set" needs a \.json file/)
+  })
+})
+
+describe('hand-written match and order tasks (.json)', () => {
+  const parse = (questions) => parseJsonSet(JSON.stringify({ questions }))
+
+  it('turns "order" into an ordered match with place labels', () => {
+    const r = parse([{ kind: 'order', prompt: 'Встановіть послідовність:', items: ['Ліга Націй', 'ООН', 'Рада Європи'] }])
+    expect(r.issues.errors).toEqual([])
+    const q = r.questions[0]
+    expect(q).toMatchObject({ kind: 'match', ordered: true, distractors: [] })
+    expect(q.pairs.map((p) => [p.id, p.right])).toEqual([['p1', 'Ліга Націй'], ['p2', 'ООН'], ['p3', 'Рада Європи']])
+    expect(q.pairs[0].left).toBe('Перше місце')
+    expect(r.kinds.match).toBe(1)
+  })
+
+  it('reads "match" pairs and distractors', () => {
+    const r = parse([{ kind: 'match', prompt: 'Встановіть відповідність:', pairs: [{ left: 'Право на життя', right: 'ст. 2' }, { left: 'Заборона катування', right: 'ст. 3' }], distractors: ['ст. 7'], explanation: 'ЄКПЛ' }])
+    expect(r.issues.errors).toEqual([])
+    expect(r.questions[0]).toMatchObject({ kind: 'match', ordered: false, distractors: ['ст. 7'], explanation: 'ЄКПЛ' })
+    expect(r.questions[0].pairs[1]).toEqual({ id: 'p2', left: 'Заборона катування', right: 'ст. 3' })
+  })
+
+  it('rejects too few pairs and repeated left sides', () => {
+    expect(parse([{ kind: 'order', prompt: 'П', items: ['одне'] }]).issues.errors.length).toBe(1)
+    expect(parse([{ kind: 'match', prompt: 'В', pairs: [{ left: 'a', right: '1' }, { left: 'A', right: '2' }] }]).issues.errors.map((e) => e.message).join()).toMatch(/same left/)
   })
 })

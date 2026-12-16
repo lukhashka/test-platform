@@ -6,22 +6,28 @@
 //   "unverified": true,                   // answers not from the lecturer's key (the site warns)
 //   "questions": [
 //     { "kind": "multi", "prompt": "…", "choices": [{ "text": "…", "correct": true }, …], "expectedCount": 2 },
-//     { "kind": "gap", "prompt": "…", "before": "…", "after": "…", "answers": ["…"], "exact": true }
+//     { "kind": "gap", "prompt": "…", "before": "…", "after": "…", "answers": ["…"], "exact": true },
+//     { "kind": "match", "prompt": "…", "pairs": [{ "left": "…", "right": "…" }], "distractors": ["…"] },
+//     { "kind": "order", "prompt": "…", "items": ["first", "second", "third"] }
 //   ]
 // }
 //
 // Every question may also carry the QuestionExtras of src/types.ts:
 // "explanation", "confidence" (high | medium | low), "links" ([{ "label", "href": "https://…" }]), "badge".
+// "order" becomes a match question with ordered: true (left = «1-е місце»…, right = item), as the .docx parsers produce.
 // Choice ids are a, b, c…; number = 1-based position; ids are content hashes
 // computed like the .docx parsers do (prompt + sorted choice texts; prompt + before + answer + after).
 
 import { Issues, stableId, dedupeIds, preview } from './util.mjs'
+import { placeLabel } from './parse-styled.mjs'
 
 const TOP_KEYS = ['intro', 'unverified', 'questions']
 const EXTRA_KEYS = ['explanation', 'confidence', 'links', 'badge']
 const KEYS = {
   multi: ['kind', 'prompt', 'choices', 'expectedCount', ...EXTRA_KEYS],
   gap: ['kind', 'prompt', 'before', 'after', 'answers', 'exact', ...EXTRA_KEYS],
+  match: ['kind', 'prompt', 'pairs', 'distractors', ...EXTRA_KEYS],
+  order: ['kind', 'prompt', 'items', ...EXTRA_KEYS],
 }
 const CONFIDENCE = ['high', 'medium', 'low']
 const isComment = (k) => k.startsWith('$') || k.startsWith('_')
@@ -62,8 +68,8 @@ export function parseJsonSet(text, opts = {}) {
       err('must be an object')
       continue
     }
-    if (raw.kind !== 'multi' && raw.kind !== 'gap') {
-      err(`"kind" must be "multi" or "gap" (got ${JSON.stringify(raw.kind)})`)
+    if (!KEYS[raw.kind]) {
+      err(`"kind" must be one of ${Object.keys(KEYS).join(', ')} (got ${JSON.stringify(raw.kind)})`)
       continue
     }
     for (const k of Object.keys(raw)) if (!KEYS[raw.kind].includes(k) && !isComment(k)) issues.warn(where, `unknown key "${k}" (typo?) — allowed: ${KEYS[raw.kind].join(', ')}`)
@@ -94,6 +100,38 @@ export function parseJsonSet(text, opts = {}) {
       if (raw.expectedCount !== undefined && raw.expectedCount !== correct)
         err(`"expectedCount" is ${JSON.stringify(raw.expectedCount)}, but ${correct} choice(s) are marked correct`)
       q = { id: stableId('q_', [prompt, ...choices.map((c) => c.text).sort()]), kind: 'multi', number, prompt, expectedCount: correct, choices }
+    } else if (raw.kind === 'match' || raw.kind === 'order') {
+      const ordered = raw.kind === 'order'
+      let pairs
+      if (ordered) {
+        if (!Array.isArray(raw.items) || raw.items.length < 2 || !raw.items.every(isText)) {
+          err('"items" must be an array of at least 2 non-empty strings, in the correct order')
+          continue
+        }
+        pairs = raw.items.map((t, i) => ({ left: placeLabel(i + 1), right: clean(t) }))
+      } else {
+        if (!Array.isArray(raw.pairs) || raw.pairs.length < 2 || !raw.pairs.every((p) => p && isText(p.left) && isText(p.right))) {
+          err('"pairs" must be an array of at least 2 { "left": "…", "right": "…" }')
+          continue
+        }
+        pairs = raw.pairs.map((p) => ({ left: clean(p.left), right: clean(p.right) }))
+      }
+      if (raw.distractors !== undefined && !(Array.isArray(raw.distractors) && raw.distractors.every(isText))) err('"distractors" must be an array of non-empty strings')
+      const distractors = Array.isArray(raw.distractors) ? raw.distractors.filter(isText).map(clean) : []
+      const lefts = pairs.map((p) => p.left.toLowerCase())
+      if (new Set(lefts).size !== lefts.length) err('two pairs have the same left side')
+      const rights = [...pairs.map((p) => p.right), ...distractors].map((r) => r.toLowerCase())
+      const dup = [...new Set(rights.filter((r, i) => rights.indexOf(r) !== i))]
+      if (dup.length) issues.note(where, `same right-hand text used more than once: ${dup.map((d) => `"${preview(d, 40)}"`).join(', ')} (grading compares text, so either copy is correct)`)
+      q = {
+        id: stableId('q_', [prompt, ...pairs.map((p) => p.left).sort()]),
+        kind: 'match',
+        number,
+        prompt,
+        ordered,
+        pairs: pairs.map((p, i) => ({ id: `p${i + 1}`, left: p.left, right: p.right })),
+        distractors,
+      }
     } else {
       for (const k of ['before', 'after']) if (raw[k] !== undefined && typeof raw[k] !== 'string') err(`"${k}" must be a string`)
       const before = typeof raw.before === 'string' ? clean(raw.before) : ''
